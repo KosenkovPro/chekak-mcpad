@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install the dependencies
+        run: npm ci
+
       - name: Validate built-in themes
         run: npm run themes:validate
 
