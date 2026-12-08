@@ -1,0 +1,446 @@
+/*
+ * The working space.
+ *
+ * The tabs, the panes and the two sidebars follow the same rules as the rest
+ * of the shell: every colour comes from the design tokens of the active theme.
+ */
+
+.app-nav,
+.app-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+}
+
+.app-nav button,
+.app-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-sm);
+  border: 1px solid transparent;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.app-nav button:hover:not(:disabled),
+.app-actions button:hover:not(:disabled) {
+  background: var(--mcpad-color-component-tab-hover-bg);
+}
+
+.app-nav button:disabled,
+.app-actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.app-actions button.is-active {
+  background: var(--mcpad-color-semantic-surface-selected);
+  border-color: var(--mcpad-border);
+}
+
+/* The two sidebars */
+
+.app-sidebar-left {
+  border-right: 1px solid var(--mcpad-color-component-sidebar-border);
+}
+
+.app-sidebar-right {
+  border-right: none;
+  border-left: 1px solid var(--mcpad-color-component-sidebar-border);
+  width: 280px;
+}
+
+.app-sidebar-modes {
+  display: flex;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border-bottom: 1px solid var(--mcpad-border);
+}
+
+.app-sidebar-modes button {
+  display: inline-flex;
+  padding: var(--mcpad-spacing-sm);
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.app-sidebar-modes button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-sidebar-modes button.is-active {
+  background: var(--mcpad-color-semantic-surface-selected);
+}
+
+.app-sidebar-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-md) 0;
+}
+
+.app-sidebar-note {
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-fg-muted);
+}
+
+.app-sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  margin: 0 var(--mcpad-spacing-md);
+  padding: var(--mcpad-spacing-sm);
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg-sunken);
+}
+
+.app-sidebar-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--mcpad-fg);
+  font: inherit;
+  outline: none;
+}
+
+/* The tree of the vault */
+
+.app-tree-dir,
+.app-tree-file {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  width: 100%;
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.app-tree li {
+  position: relative;
+}
+
+/* The name of a file keeps the place of the bookmark of the row. */
+.app-tree button.app-tree-file {
+  padding-right: calc(var(--mcpad-spacing-lg) + var(--mcpad-spacing-md));
+}
+
+.app-tree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The button of a bookmark sits over the row of the file. It has to be as
+ * wide as its icon, otherwise it covers the name of the file.
+ */
+.app-tree button.app-tree-bookmark {
+  position: absolute;
+  top: 50%;
+  right: var(--mcpad-spacing-sm);
+  transform: translateY(-50%);
+  display: inline-flex;
+  width: auto;
+  padding: 2px;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-tree li:hover .app-tree-bookmark,
+.app-tree button.app-tree-bookmark.is-active {
+  opacity: 1;
+}
+
+/* The button only takes the clicks while the row is under the mouse. */
+.app-tree li:hover .app-tree-bookmark {
+  pointer-events: auto;
+}
+
+.app-tree button.app-tree-bookmark.is-active {
+  color: var(--mcpad-accent);
+}
+
+/* The list of the hits and of the links */
+
+.app-hit-list,
+.app-outline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-hit-list button,
+.app-outline button {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  width: 100%;
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.app-hit-list button:hover,
+.app-outline button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-hit-file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-fg-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-hit-text {
+  display: block;
+  padding: 0 var(--mcpad-spacing-md) var(--mcpad-spacing-sm);
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-fg-muted);
+}
+
+.app-hit-count {
+  margin-left: auto;
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-fg-muted);
+}
+
+.app-backlink {
+  margin-bottom: var(--mcpad-spacing-md);
+}
+
+.app-backlink-file {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+.app-backlink-file:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-backlink-text {
+  padding: 0 var(--mcpad-spacing-md) var(--mcpad-spacing-sm) calc(var(--mcpad-spacing-md) + 22px);
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-fg-muted);
+}
+
+.app-link-heading {
+  color: var(--mcpad-fg-muted);
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+/* The tree of panes */
+
+.app-split {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.app-split-columns {
+  flex-direction: row;
+}
+
+.app-split-rows {
+  flex-direction: column;
+}
+
+.app-split > .app-pane {
+  border-right: 1px solid var(--mcpad-border);
+}
+
+.app-split-rows > .app-pane {
+  border-right: none;
+  border-bottom: 1px solid var(--mcpad-border);
+}
+
+.app-pane.is-active {
+  box-shadow: inset 0 0 0 1px var(--mcpad-color-semantic-border-focus);
+}
+
+/* The tabs */
+
+.app-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+}
+
+.app-tab-dot {
+  color: var(--mcpad-accent);
+}
+
+.app-tab-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-tab .app-tab-pin {
+  padding-left: 0;
+  padding-right: var(--mcpad-spacing-sm);
+  opacity: 0;
+}
+
+.app-tab:hover .app-tab-pin,
+.app-tab.is-pinned .app-tab-pin {
+  opacity: 0.7;
+}
+
+.app-tab.is-pinned .app-tab-pin {
+  color: var(--mcpad-accent);
+}
+
+.app-tab.is-dragging {
+  opacity: 0.4;
+}
+
+.app-tab.is-drop-target {
+  box-shadow: inset 0 -2px 0 var(--mcpad-accent);
+}
+
+.app-tab-new {
+  display: inline-flex;
+  padding: var(--mcpad-spacing-sm);
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-muted);
+  cursor: pointer;
+}
+
+.app-tab-new:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+/* The quick switcher and the command palette */
+
+.app-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: var(--mcpad-color-component-modal-overlay);
+  z-index: 40;
+}
+
+.app-quick {
+  width: min(620px, 90vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--mcpad-color-component-modal-bg);
+  border: 1px solid var(--mcpad-color-component-modal-border);
+  border-radius: var(--mcpad-radius-md);
+  box-shadow: var(--mcpad-shadow-lg);
+}
+
+.app-quick-input {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-md);
+  border-bottom: 1px solid var(--mcpad-border);
+}
+
+.app-quick-input input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--mcpad-fg);
+  font: inherit;
+  outline: none;
+}
+
+.app-quick-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--mcpad-spacing-sm);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-quick-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  width: 100%;
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.app-quick-list button.is-active {
+  background: var(--mcpad-color-semantic-surface-selected);
+}
+
+.app-quick-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-quick-group {
+  margin-left: auto;
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-fg-muted);
+}
+
+.app-quick-empty {
+  padding: var(--mcpad-spacing-md);
+  color: var(--mcpad-fg-muted);
+}

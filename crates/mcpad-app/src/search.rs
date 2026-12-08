@@ -10,13 +10,14 @@ use std::path::{Path, PathBuf};
 use mcpad_core::{Error, Result};
 use mcpad_text::Document;
 use regex::{Regex, RegexBuilder};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The longest fragment of a matching line that is reported to the caller.
 pub const HIT_TEXT_LIMIT: usize = 400;
 
 /// How a search is performed.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
 pub struct SearchOptions {
     /// Treat the query as a regular expression instead of plain text.
     pub regex: bool,
@@ -43,7 +44,7 @@ impl Default for SearchOptions {
 }
 
 /// A single match inside a file.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SearchHit {
     /// Path of the file relative to the vault root.
     pub path: String,

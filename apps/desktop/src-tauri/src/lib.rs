@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use mcpad_app::{last_vault, load_theme as load_theme_file, remember_vault};
-use mcpad_app::{OpenDocument, VaultFile, VaultService};
+use mcpad_app::{OpenDocument, SearchHit, SearchOptions, VaultFile, VaultService};
 use mcpad_core::session::Session;
 use mcpad_core::{Error, Result};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -89,6 +89,19 @@ fn convert_file(
     state
         .service()?
         .convert_file(&path, encoding.as_deref(), line_ending.as_deref())
+}
+
+/// Searches the text of every file of the open vault.
+///
+/// The search is the same one the MCP server offers, so the interface and an
+/// AI agent see the same matches.
+#[tauri::command]
+fn search_files(
+    query: String,
+    options: SearchOptions,
+    state: State<'_, AppState>,
+) -> Result<Vec<SearchHit>> {
+    state.service()?.search(&query, &options)
 }
 
 /// Reads the persisted session of the vault.
@@ -243,6 +256,7 @@ pub fn run() {
             read_file_full,
             write_file,
             convert_file,
+            search_files,
             load_session,
             save_session,
             save_draft,

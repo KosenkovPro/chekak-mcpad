@@ -1,0 +1,187 @@
+/*
+ * The live preview of a note.
+ *
+ * The layer draws the Markdown of the note over its raw text: the markers of
+ * the syntax disappear, the text keeps its place. Every colour, size and font
+ * comes from the design tokens of the active theme, the file itself holds no
+ * value of its own.
+ */
+
+/* The head of the editor pane with the switch of the mode */
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border-bottom: 1px solid var(--mcpad-color-semantic-border-subtle);
+  background: var(--mcpad-color-semantic-surface-raised);
+}
+
+.editor-mode {
+  font-size: var(--mcpad-typography-font-size-xs);
+  color: var(--mcpad-color-semantic-text-muted);
+}
+
+.editor-mode-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  padding: 2px var(--mcpad-spacing-sm);
+  border: 1px solid transparent;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-color-semantic-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+.editor-mode-button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+  color: var(--mcpad-color-semantic-text-primary);
+}
+
+.editor-mode-button.is-active {
+  background: var(--mcpad-color-semantic-surface-selected);
+  border-color: var(--mcpad-color-semantic-border-default);
+  color: var(--mcpad-color-semantic-accent-default);
+}
+
+.editor-mode-text {
+  white-space: nowrap;
+}
+
+/* The note is read in a proportional font, the source stays monospaced */
+.cm-content.cm-mcpad-preview {
+  font-family: var(--mcpad-typography-font-family-sans);
+}
+
+.cm-content.cm-mcpad-source {
+  font-family: var(--mcpad-typography-font-family-mono);
+}
+
+/* The headings */
+.cm-content .cm-md-heading {
+  color: var(--mcpad-color-semantic-text-primary);
+  font-weight: var(--mcpad-typography-font-weight-semibold);
+  line-height: var(--mcpad-typography-line-height-tight);
+}
+
+.cm-content .cm-md-h1 {
+  font-size: var(--mcpad-typography-font-size-xxl);
+  font-weight: var(--mcpad-typography-font-weight-bold);
+}
+
+.cm-content .cm-md-h2 {
+  font-size: var(--mcpad-typography-font-size-xl);
+  font-weight: var(--mcpad-typography-font-weight-bold);
+}
+
+.cm-content .cm-md-h3 {
+  font-size: var(--mcpad-typography-font-size-lg);
+}
+
+.cm-content .cm-md-h4 {
+  font-size: var(--mcpad-typography-font-size-md);
+}
+
+.cm-content .cm-md-h5,
+.cm-content .cm-md-h6 {
+  font-size: var(--mcpad-typography-font-size-md);
+  color: var(--mcpad-color-semantic-text-secondary);
+}
+
+/* The emphasis */
+.cm-content .cm-md-strong {
+  font-weight: var(--mcpad-typography-font-weight-bold);
+}
+
+.cm-content .cm-md-em {
+  font-style: italic;
+}
+
+.cm-content .cm-md-strike {
+  text-decoration: line-through;
+  color: var(--mcpad-color-semantic-text-muted);
+}
+
+/* The code of a line */
+.cm-content .cm-md-code {
+  padding: 0 3px;
+  border-radius: var(--mcpad-radius-xs);
+  background: var(--mcpad-color-semantic-surface-sunken);
+  color: var(--mcpad-color-semantic-text-code);
+  font-family: var(--mcpad-typography-font-family-mono);
+  font-size: var(--mcpad-typography-font-size-sm);
+}
+
+/* The links */
+.cm-content .cm-md-link,
+.cm-content .cm-md-wikilink {
+  color: var(--mcpad-color-semantic-text-link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cm-content .cm-md-wikilink {
+  text-decoration-style: dotted;
+}
+
+/* The quote */
+.cm-content .cm-md-quote {
+  padding-left: var(--mcpad-spacing-md);
+  border-left: 2px solid var(--mcpad-color-semantic-accent-default);
+  color: var(--mcpad-color-semantic-text-secondary);
+  font-style: italic;
+}
+
+/* The list */
+.cm-content .cm-md-list {
+  padding-left: var(--mcpad-spacing-lg);
+}
+
+/* The block of code */
+.cm-content .cm-md-codeblock {
+  padding: 0 var(--mcpad-spacing-sm);
+  border-left: 2px solid var(--mcpad-color-semantic-border-subtle);
+  background: var(--mcpad-color-semantic-surface-sunken);
+  color: var(--mcpad-color-semantic-text-code);
+  font-family: var(--mcpad-typography-font-family-mono);
+  font-size: var(--mcpad-typography-font-size-sm);
+}
+
+/* The horizontal rule */
+.cm-md-rule {
+  height: 1px;
+  margin: var(--mcpad-spacing-md) 0;
+  background: var(--mcpad-color-semantic-border-default);
+}
+
+/* The box of a checkbox */
+.cm-md-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--mcpad-spacing-sm);
+  border: 1px solid var(--mcpad-color-semantic-border-strong);
+  border-radius: var(--mcpad-radius-xs);
+  background: transparent;
+  color: var(--mcpad-color-semantic-accent-on);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.cm-md-checkbox.is-checked {
+  background: var(--mcpad-color-semantic-accent-default);
+  border-color: var(--mcpad-color-semantic-accent-default);
+}
+
+/* The raw rule of a line the user works on */
+.cm-content .cm-md-rule-text {
+  color: var(--mcpad-color-semantic-text-muted);
+}

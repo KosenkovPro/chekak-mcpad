@@ -30,7 +30,10 @@ import {
 import { highlightSelectionMatches, selectNextOccurrence } from "@codemirror/search";
 import { markdown } from "@codemirror/lang-markdown";
 
+import { Icon } from "../ui/Icon.tsx";
 import { mcpadEditorTheme, mcpadHighlighting } from "./editorTheme.ts";
+import { previewExtensions, sourceExtensions } from "./livePreview.ts";
+import type { EditorMode } from "./livePreview.ts";
 import {
   DEFAULT_SEARCH_OPTIONS,
   buildReplaceAll,
@@ -62,6 +65,8 @@ export interface EditorHandle {
   openSearch: (replace?: boolean) => void;
   /** Moves the focus into the editor. */
   focus: () => void;
+  /** Switches between the live preview and the source mode. */
+  toggleMode: () => void;
 }
 
 export interface EditorProps {
@@ -111,6 +116,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const host = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
   const readOnlyCompartment = useRef(new Compartment()).current;
+  const previewCompartment = useRef(new Compartment()).current;
+  const modeApplied = useRef(false);
 
   const onChangeRef = useRef(onChange);
   const onCursorRef = useRef(onCursor);
@@ -129,6 +136,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const [broken, setBroken] = useState(false);
   const [message, setMessage] = useState("");
   const [docVersion, setDocVersion] = useState(0);
+  const [mode, setMode] = useState<EditorMode>("preview");
 
   const searchInput = useRef<HTMLInputElement | null>(null);
   const replaceInput = useRef<HTMLInputElement | null>(null);
@@ -255,14 +263,26 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     instance.focus();
   }, []);
 
+  /**
+   * Switches between the live preview and the source mode.
+   *
+   * The editor keeps its document, its caret and its history: only the layer
+   * of the preview is exchanged, therefore the note stays where the user left
+   * it.
+   */
+  const toggleMode = useCallback(() => {
+    setMode((current) => (current === "preview" ? "source" : "preview"));
+  }, []);
+
   useImperativeHandle(
     ref,
     () => ({
       gotoLine,
       openSearch,
       focus: () => view.current?.focus(),
+      toggleMode,
     }),
-    [gotoLine, openSearch],
+    [gotoLine, openSearch, toggleMode],
   );
 
   useEffect(() => {
@@ -288,6 +308,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         markdown(),
         mcpadEditorTheme,
         mcpadHighlighting,
+        previewCompartment.of(previewExtensions()),
         // The shortcuts of MCPad come first, so they win over the defaults.
         keymap.of([
           { key: "Mod-f", run: () => (openSearch(false), true) },
@@ -364,6 +385,20 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     });
   }, [readOnly, readOnlyCompartment]);
 
+  // The mode changes the layer of the editor, not the editor itself: the
+  // document, the caret, the selection and the history stay where they are.
+  useEffect(() => {
+    if (!modeApplied.current) {
+      modeApplied.current = true;
+      return;
+    }
+    view.current?.dispatch({
+      effects: previewCompartment.reconfigure(
+        mode === "preview" ? previewExtensions() : sourceExtensions(),
+      ),
+    });
+  }, [mode, previewCompartment]);
+
   // The matches are counted a moment after the pattern changes, so typing
   // stays smooth even in a big document.
   useEffect(() => {
@@ -380,6 +415,23 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
 
   return (
     <div className="editor">
+      <div className="editor-head">
+        <span className="editor-mode">{mode === "preview" ? "Live Preview" : "Source"}</span>
+        <button
+          type="button"
+          className={`editor-mode-button${mode === "source" ? " is-active" : ""}`}
+          onClick={toggleMode}
+          aria-pressed={mode === "source"}
+          title={
+            mode === "preview"
+              ? "Исходный текст (Ctrl+E)"
+              : "Предпросмотр (Ctrl+E)"
+          }
+        >
+          <Icon name="code" title={mode === "preview" ? "Исходный текст" : "Предпросмотр"} />
+          <span className="editor-mode-text">{mode === "preview" ? "Source" : "Preview"}</span>
+        </button>
+      </div>
       {searchOpen && (
         <div className="editor-search">
           <div className="editor-search-row">

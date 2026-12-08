@@ -7,6 +7,8 @@ import type {
   McpStatus,
   OpenDocument,
   PendingWrite,
+  SearchHit,
+  SearchOptions,
   SessionState,
   VaultFile,
 } from "./types.ts";
@@ -47,6 +49,21 @@ export const tauriBridge: Bridge = {
 
   async convertFile(path: string, encoding?: string, lineEnding?: string): Promise<void> {
     await invoke("convert_file", { path, encoding, lineEnding });
+  },
+
+  async search(query: string, options: SearchOptions = {}): Promise<SearchHit[]> {
+    // The names of the fields are the ones of the Rust struct, therefore they
+    // are written in snake case here.
+    return invoke<SearchHit[]>("search_files", {
+      query,
+      options: {
+        regex: options.regex ?? false,
+        case_sensitive: options.caseSensitive ?? false,
+        prefix: options.prefix ?? null,
+        max_results: options.maxResults ?? 100,
+        max_file_bytes: options.maxFileBytes ?? 1024 * 1024,
+      },
+    });
   },
 
   async loadSession(): Promise<SessionState> {

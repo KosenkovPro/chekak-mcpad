@@ -4,6 +4,8 @@ import type {
   McpStatus,
   OpenDocument,
   PendingWrite,
+  SearchHit,
+  SearchOptions,
   SessionState,
   VaultFile,
 } from "./types.ts";
@@ -18,6 +20,10 @@ const SAMPLE_FILES: Record<string, string> = {
     "- обычный Markdown",
     "- без проприетарных форматов",
     "- с живым доступом агентов по MCP",
+    "",
+    "Дальше: [[architecture]], [[regex]] и [[ideas]].",
+    "",
+    "#тест #демо",
   ].join("\n"),
   "notes/architecture.md": [
     "# Архитектура",
@@ -27,6 +33,10 @@ const SAMPLE_FILES: Record<string, string> = {
     "| Ядро | Rust |",
     "| Интерфейс | Tauri v2 + CodeMirror 6 |",
     "| Холст | React Flow |",
+    "",
+    "Вернуться: [[welcome]]. Связи: [[ideas]].",
+    "",
+    "#архитектура",
   ].join("\n"),
   "notes/regex.md": [
     "# Проверка поиска",
@@ -34,7 +44,22 @@ const SAMPLE_FILES: Record<string, string> = {
     "первая строка",
     "вторая строка",
     "третья строка",
-    "чётвертая строка",
+    "четвертая строка",
+    "",
+    "Смотри [[welcome]] и [[architecture]].",
+    "",
+    "#тест",
+  ].join("\n"),
+  "notes/ideas.md": [
+    "# Идеи",
+    "",
+    "- быстрый поиск по заметкам",
+    "- граф связей как в Obsidian",
+    "- экспорт в PDF",
+    "",
+    "Подробнее: [[welcome]], [[architecture]].",
+    "",
+    "#идея",
   ].join("\n"),
   "board/idea.canvas": JSON.stringify(
     {
@@ -155,6 +180,23 @@ export const browserBridge: Bridge = {
 
   async convertFile(): Promise<void> {
     // The browser bridge has no encoding conversion.
+  },
+
+  async search(query: string, options: SearchOptions = {}): Promise<SearchHit[]> {
+    const needle = options.caseSensitive ? query : query.toLowerCase();
+    const hits: SearchHit[] = [];
+
+    for (const [path, text] of Object.entries(SAMPLE_FILES)) {
+      const lines = text.split("\n");
+      for (const [index, line] of lines.entries()) {
+        const haystack = options.caseSensitive ? line : line.toLowerCase();
+        if (!haystack.includes(needle)) continue;
+        hits.push({ path, line: index + 1, text: line.slice(0, 400) });
+        if (hits.length >= (options.maxResults ?? 100)) return hits;
+      }
+    }
+
+    return hits;
   },
 
   async loadSession(): Promise<SessionState> {

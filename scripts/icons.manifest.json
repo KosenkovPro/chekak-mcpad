@@ -103,6 +103,91 @@
       "name": "robot",
       "file": "robot.svg",
       "sha256": "c42ca8773a82b2bbcfc041fbfef2e207753c9f4e6ab2e5521c173c0497092458"
+    },
+    {
+      "name": "bookmark",
+      "file": "bookmarks.svg",
+      "sha256": "35842e762ce410225988d391a6beed66d0db7ee899b5fc9f4c9cbd874f1948f9"
+    },
+    {
+      "name": "tag",
+      "file": "tag.svg",
+      "sha256": "549475168a00217ffa356cb09abbb38840ae0899a4c498e1265f6145d68f9bad"
+    },
+    {
+      "name": "pin",
+      "file": "pinned.svg",
+      "sha256": "b34ff53b520cd047b687f30779f411c6ac2bfd125901c624201732d68ee73864"
+    },
+    {
+      "name": "pin-outline",
+      "file": "pin.svg",
+      "sha256": "f21a39f28e474725a175d6c132a1657ecc0b55c92d44ec8b272f0d06f94b4769"
+    },
+    {
+      "name": "split-columns",
+      "file": "columns.svg",
+      "sha256": "0551388f17667a7090b906fec2177f2ef8c7687b3887a811f3814e8675a03a58"
+    },
+    {
+      "name": "split-rows",
+      "file": "stack-2.svg",
+      "sha256": "fbe45033ef093505d88dd56cc421290aebc51a5e9dd6c49b68bda588f4d952d9"
+    },
+    {
+      "name": "back",
+      "file": "arrow-left.svg",
+      "sha256": "12af90f1bb49b7ae62792ecf38d2fa8b39daa4753e39ebc3520d07482a90704f"
+    },
+    {
+      "name": "forward",
+      "file": "arrow-right.svg",
+      "sha256": "7e602a26d53e78ceb788f38cb89ec1d1091130c56d7829ca294b7ed0642277c6"
+    },
+    {
+      "name": "backlink",
+      "file": "arrow-down-left.svg",
+      "sha256": "29ffd3602deaffe58e5d291a6145b122d671be9fbedf4fa3c80218c4bef2bbb5"
+    },
+    {
+      "name": "outgoing",
+      "file": "arrow-up-right.svg",
+      "sha256": "b7d952b0b6fbd089b110d85639ffffc001bb41fe53040e5e7f3e3f65ddc22595"
+    },
+    {
+      "name": "outline",
+      "file": "list.svg",
+      "sha256": "79565264d22054914ebbe856931325cb5118fabd6fc75409628d7f4bd2f623a0"
+    },
+    {
+      "name": "chevron-left",
+      "file": "chevron-left.svg",
+      "sha256": "889174801ca4213379fe4e6a574546793a72ab22be35bc2f177e3d8d24576dbd"
+    },
+    {
+      "name": "history",
+      "file": "history.svg",
+      "sha256": "5f8a5a975a8136a4755380c18db1fe533acf7dc4e34250ceae0272c5d2cb7312"
+    },
+    {
+      "name": "file-search",
+      "file": "file-search.svg",
+      "sha256": "e322405d23a4d635d48ed803ce15ae7c85569d986d13d1a5acbdddfef1c6d5d0"
+    },
+    {
+      "name": "code",
+      "file": "code.svg",
+      "sha256": "ff3d40c83c1a908bc3aa173671232e5015dba2f7f3538edc23fa2218a3d329e2"
+    },
+    {
+      "name": "eye",
+      "file": "eye.svg",
+      "sha256": "45bdbd35bb18e9997a86dad8db6eb90931d1d53884484baf2c65e34d6f6e4f93"
+    },
+    {
+      "name": "graph",
+      "file": "git-fork.svg",
+      "sha256": "df5183da62050e9bc3c0e138b94e62ac03ca54083a8587c77865b7e4929e7dc2"
     }
   ],
   "app": {

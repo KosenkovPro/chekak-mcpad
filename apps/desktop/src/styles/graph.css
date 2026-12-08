@@ -1,0 +1,372 @@
+/*
+ * The graph.
+ *
+ * The colours of the nodes and the lines come from the design tokens, the
+ * same way the rest of the interface does. The names of the variables are the
+ * ones of Obsidian, so that the graph of both programs looks the same.
+ */
+
+.graph-view {
+  --graph-node: var(--mcpad-fg-muted);
+  --graph-node-focused: var(--mcpad-accent);
+  --graph-node-tag: var(--mcpad-color-semantic-status-success);
+  --graph-node-attachment: var(--mcpad-color-semantic-status-warning);
+  --graph-node-unresolved: var(--mcpad-fg-muted);
+  --graph-line: var(--mcpad-color-semantic-canvas-edge);
+  --graph-text: var(--mcpad-fg);
+  --graph-arrow: var(--mcpad-fg);
+  --graph-line-width: 1px;
+  --graph-arrow-alpha: 1;
+  --graph-controls-width: 240px;
+
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--mcpad-canvas-bg);
+}
+
+.graph-view .react-flow {
+  background: var(--mcpad-canvas-bg);
+}
+
+.graph-view .react-flow__node {
+  cursor: pointer;
+}
+
+.graph-node {
+  position: relative;
+  transform: translate(-50%, -50%);
+}
+
+.graph-node-dot {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.graph-node-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--graph-text);
+  font-family: var(--mcpad-typography-font-family-ui);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* The lines keep their width on the screen, the way they do in Obsidian. */
+.graph-view .react-flow__edge-path {
+  stroke: var(--graph-line);
+  stroke-width: var(--graph-line-width);
+}
+
+/* The panel in the corner */
+
+.graph-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  width: var(--graph-controls-width);
+  max-height: calc(100% - 24px);
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-md);
+  background: var(--mcpad-bg-raised);
+  color: var(--mcpad-fg);
+  box-shadow: var(--mcpad-shadow-md);
+  overflow: hidden;
+}
+
+.graph-controls.is-closed {
+  width: auto;
+  padding: 4px;
+  border-color: transparent;
+  background: var(--mcpad-bg);
+  box-shadow: none;
+}
+
+.graph-controls-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-muted);
+  cursor: pointer;
+}
+
+.graph-controls-button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+  color: var(--mcpad-fg);
+}
+
+/* The two buttons of the corner, as they are placed in Obsidian. */
+.graph-controls .mod-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+}
+
+.graph-controls .mod-reset {
+  position: absolute;
+  top: 6px;
+  right: 36px;
+}
+
+.graph-controls-body {
+  overflow-y: auto;
+}
+
+.graph-section {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--mcpad-border);
+}
+
+.graph-section:last-child {
+  border-bottom: none;
+}
+
+.graph-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  color: var(--mcpad-fg);
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-sm);
+  font-weight: var(--mcpad-typography-font-weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.graph-section-head:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.graph-section-chevron {
+  width: 12px;
+  color: var(--mcpad-fg-muted);
+  font-size: 10px;
+}
+
+.graph-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+.graph-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg);
+  color: var(--mcpad-fg-muted);
+}
+
+.graph-search-wrap:focus-within {
+  border-color: var(--mcpad-accent);
+}
+
+.graph-search-wrap svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+.graph-search {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--mcpad-fg);
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-sm);
+}
+
+.graph-search:focus {
+  outline: none;
+}
+
+.graph-group-query {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg);
+  color: var(--mcpad-fg);
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-sm);
+}
+
+.graph-group-query:focus {
+  outline: none;
+  border-color: var(--mcpad-accent);
+}
+
+.graph-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--mcpad-fg);
+  font-size: var(--mcpad-typography-font-size-sm);
+  cursor: pointer;
+}
+
+.graph-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.graph-toggle-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--mcpad-color-semantic-surface-active);
+  transition: background 120ms ease;
+}
+
+.graph-toggle-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mcpad-fg);
+  transition: transform 120ms ease;
+}
+
+.graph-toggle input:checked + .graph-toggle-switch {
+  background: var(--mcpad-accent);
+}
+
+.graph-toggle input:checked + .graph-toggle-switch::after {
+  transform: translateX(14px);
+}
+
+.graph-toggle input:focus-visible + .graph-toggle-switch {
+  outline: 2px solid var(--mcpad-accent);
+}
+
+.graph-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.graph-slider-label {
+  color: var(--mcpad-fg);
+  font-size: var(--mcpad-typography-font-size-sm);
+}
+
+.graph-slider-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.graph-slider-value {
+  flex: 0 0 auto;
+  min-width: 34px;
+  color: var(--mcpad-fg);
+  font-size: var(--mcpad-typography-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-slider input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--mcpad-accent);
+}
+
+.graph-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.graph-group-color {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--mcpad-border);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.graph-group-remove {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-muted);
+  cursor: pointer;
+}
+
+.graph-group-remove:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+  color: var(--mcpad-fg);
+}
+
+.graph-group-add {
+  padding: 6px 10px;
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg);
+  color: var(--mcpad-fg);
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-sm);
+  cursor: pointer;
+}
+
+.graph-group-add:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.graph-busy {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 14px;
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-md);
+  background: var(--mcpad-bg-raised);
+  color: var(--mcpad-fg-muted);
+  font-size: var(--mcpad-typography-font-size-sm);
+}

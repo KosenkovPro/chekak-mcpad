@@ -1,8 +1,13 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 
+import "@xyflow/react/dist/style.css";
+
 import { App } from "./App.tsx";
 import "./styles/app.css";
+import "./styles/workspace.css";
+import "./styles/livePreview.css";
+import "./styles/graph.css";
 
 const root = document.getElementById("root");
 if (!root) {

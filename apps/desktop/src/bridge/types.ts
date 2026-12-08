@@ -46,6 +46,30 @@ export interface TabState {
   pinned?: boolean;
 }
 
+/** How a search is performed. */
+export interface SearchOptions {
+  /** Treat the query as a regular expression instead of plain text. */
+  regex?: boolean;
+  /** Compare the query with the text exactly, ignoring the letter case. */
+  caseSensitive?: boolean;
+  /** Only look inside this directory of the vault. */
+  prefix?: string | null;
+  /** Stop the search after this many matches. */
+  maxResults?: number;
+  /** Skip files that are bigger than this. */
+  maxFileBytes?: number;
+}
+
+/** A single match inside a file. */
+export interface SearchHit {
+  /** Path of the file, relative to the vault root. */
+  path: string;
+  /** Number of the line, counted from one. */
+  line: number;
+  /** The text of the line, shortened when it is very long. */
+  text: string;
+}
+
 /** The persisted editor session. */
 export interface SessionState {
   /** Open tabs, in the order they were opened. */
@@ -107,6 +131,8 @@ export interface Bridge {
   ): Promise<void>;
   /** Converts a file to another encoding or line ending, in place. */
   convertFile(path: string, encoding?: string, lineEnding?: string): Promise<void>;
+  /** Searches the text of every file of the open vault. */
+  search(query: string, options?: SearchOptions): Promise<SearchHit[]>;
   /** Reads the persisted session. */
   loadSession(): Promise<SessionState>;
   /** Writes the persisted session. */

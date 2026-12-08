@@ -121,6 +121,82 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
     markup:
       '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V5M9 13h.01M15 13h.01M9 16h6M12 3v2"/>',
   },
+  bookmark: {
+    set: "mcpad",
+    markup: '<path d="M6 4h12v16l-6-4-6 4z"/>',
+  },
+  tag: {
+    set: "mcpad",
+    markup: '<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.2"/>',
+  },
+  pin: {
+    set: "mcpad",
+    markup: '<path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v9"/>',
+  },
+  "pin-outline": {
+    set: "mcpad",
+    markup: '<path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v9"/>',
+  },
+  "split-columns": {
+    set: "mcpad",
+    markup: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16"/>',
+  },
+  "split-rows": {
+    set: "mcpad",
+    markup: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 12h18"/>',
+  },
+  back: {
+    set: "mcpad",
+    markup: '<path d="M15 6l-6 6 6 6"/>',
+  },
+  forward: {
+    set: "mcpad",
+    markup: '<path d="M9 6l6 6-6 6"/>',
+  },
+  backlink: {
+    set: "mcpad",
+    markup: '<path d="M7 7l5 5-5 5"/><path d="M12 12h5"/><path d="M12 12v7"/>',
+  },
+  outgoing: {
+    set: "mcpad",
+    markup: '<path d="M17 7l-5 5 5 5"/><path d="M12 12H7"/><path d="M12 12V5"/>',
+  },
+  outline: {
+    set: "mcpad",
+    markup: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  },
+  "chevron-left": {
+    set: "mcpad",
+    markup: '<path d="M15 5l-7 7 7 7"/>',
+  },
+  history: {
+    set: "mcpad",
+    markup:
+      '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v5l3 2"/>',
+  },
+  restore: {
+    set: "mcpad",
+    markup: '<path d="M20 12a8 8 0 1 0-2.3 5.7"/><path d="M20 4v5h-5"/>',
+  },
+  "file-search": {
+    set: "mcpad",
+    markup:
+      '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><circle cx="11.5" cy="13.5" r="2.5"/><path d="M13.5 15.5L16 18"/>',
+  },
+  code: {
+    set: "mcpad",
+    markup: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
+  },
+  eye: {
+    set: "mcpad",
+    markup:
+      '<path d="M10 5c5 0 9 4.5 10 7c-1 2.5-5 7-10 7s-9-4.5-10-7c1-2.5 5-7 10-7z"/><circle cx="10" cy="12" r="2.5"/>',
+  },
+  graph: {
+    set: "mcpad",
+    markup:
+      '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1 -9 9"/>',
+  },
 };
 
 /**

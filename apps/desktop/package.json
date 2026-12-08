@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test src/theme/engine.test.ts src/theme/icons.test.ts src/editor/search.test.ts",
+    "test": "node --test src/theme/engine.test.ts src/theme/icons.test.ts src/editor/search.test.ts src/editor/markdownRanges.test.ts src/editor/livePreview.test.ts src/workspace/layout.test.ts src/workspace/markdown.test.ts src/workspace/fuzzy.test.ts src/workspace/query.test.ts src/graph/query.test.ts src/graph/build.test.ts src/graph/forces.test.ts src/graph/local.test.ts src/graph/types.test.ts src/workspace/vaultFiles.test.ts",
     "tauri": "tauri",
     "icons:install": "node ../../scripts/install-icons.mjs",
     "icons:app": "tauri icon src-tauri/icons/source/app-icon.svg",
