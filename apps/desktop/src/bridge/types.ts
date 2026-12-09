@@ -113,6 +113,8 @@ export interface Bridge {
   readonly kind: "tauri" | "browser";
   /** The vault the application was started with, if there is one. */
   initialVault(): Promise<string | null>;
+  /** The file the application was started with, relative to the vault. */
+  initialFile(): Promise<string | null>;
   /** Opens a vault directory. */
   openVault(root: string): Promise<void>;
   /** Lists the files of the open vault. */

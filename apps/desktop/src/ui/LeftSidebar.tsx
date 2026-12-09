@@ -3,11 +3,15 @@
  *
  * It holds the tree of the vault, the search over all notes, the bookmarks and
  * the tags. One mode is shown at a time, so the sidebar always stays narrow.
+ * The field of the search stands above the modes: it filters the files of the
+ * vault by their name at any moment.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { SearchHit, VaultFile } from "../bridge/types.ts";
+import { buildTree, filterTree } from "../workspace/fileTree.ts";
+import type { TreeEntry } from "../workspace/fileTree.ts";
 import { Icon } from "./Icon.tsx";
 import type { LeftMode } from "../workspace/types.ts";
 
@@ -22,6 +26,10 @@ export interface LeftSidebarProps {
   activePath: string | null;
   /** The user opened a file. */
   onOpen: (path: string) => void;
+  /** The text that filters the files by their name. */
+  filter: string;
+  /** The user typed in the filter. */
+  onFilterChange: (filter: string) => void;
   /** The text of the search. */
   query: string;
   /** The user typed in the search. */
@@ -42,18 +50,6 @@ export interface LeftSidebarProps {
   onTag: (tag: string) => void;
 }
 
-/** One entry of the tree of the vault. */
-interface TreeEntry {
-  /** The name of the folder or of the file. */
-  name: string;
-  /** The path relative to the vault root. */
-  path: string;
-  /** A folder holds other entries. */
-  kind: "folder" | "note" | "canvas" | "other";
-  /** The entries inside a folder. */
-  children: TreeEntry[];
-}
-
 /** The icon that stands for the kind of a file. */
 function iconForKind(kind: TreeEntry["kind"]): string {
   switch (kind) {
@@ -68,50 +64,10 @@ function iconForKind(kind: TreeEntry["kind"]): string {
   }
 }
 
-/** Builds the tree of the vault out of the flat list of its files. */
-export function buildTree(files: VaultFile[]): TreeEntry[] {
-  const root: TreeEntry[] = [];
-
-  for (const file of files) {
-    const parts = file.path.split("/");
-    let level = root;
-    let prefix = "";
-
-    for (const part of parts.slice(0, -1)) {
-      prefix = prefix.length > 0 ? `${prefix}/${part}` : part;
-      let folder = level.find((entry) => entry.kind === "folder" && entry.name === part);
-      if (!folder) {
-        folder = { name: part, path: prefix, kind: "folder", children: [] };
-        level.push(folder);
-      }
-      level = folder.children;
-    }
-
-    level.push({
-      name: parts[parts.length - 1],
-      path: file.path,
-      kind: file.kind,
-      children: [],
-    });
-  }
-
-  const sort = (entries: TreeEntry[]): void => {
-    entries.sort((a, b) => {
-      if (a.kind === "folder" && b.kind !== "folder") return -1;
-      if (a.kind !== "folder" && b.kind === "folder") return 1;
-      return a.name.localeCompare(b.name);
-    });
-    for (const entry of entries) sort(entry.children);
-  };
-
-  sort(root);
-  return root;
-}
-
 /** The modes of the sidebar with their icons. */
 const MODES: { mode: LeftMode; icon: string; title: string }[] = [
   { mode: "files", icon: "folder", title: "Файлы" },
-  { mode: "search", icon: "search", title: "Поиск" },
+  { mode: "search", icon: "search", title: "Поиск по тексту" },
   { mode: "bookmarks", icon: "bookmark", title: "Закладки" },
   { mode: "tags", icon: "tag", title: "Теги" },
 ];
@@ -123,6 +79,8 @@ export function LeftSidebar({
   files,
   activePath,
   onOpen,
+  filter,
+  onFilterChange,
   query,
   onQueryChange,
   hits,
@@ -134,7 +92,10 @@ export function LeftSidebar({
   onTag,
 }: LeftSidebarProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const tree = buildTree(files);
+  const tree = useMemo(
+    () => filterTree(buildTree(files), filter),
+    [files, filter],
+  );
 
   const toggle = (path: string) => {
     setCollapsed((current) => {
@@ -198,6 +159,17 @@ export function LeftSidebar({
 
   return (
     <aside className="app-sidebar app-sidebar-left">
+      <div className="app-sidebar-search app-sidebar-filter">
+        <Icon name="search" />
+        <input
+          type="text"
+          value={filter}
+          placeholder="Поиск файлов"
+          spellCheck={false}
+          onChange={(event) => onFilterChange(event.target.value)}
+        />
+      </div>
+
       <div className="app-sidebar-modes" role="tablist" aria-label="Панели слева">
         {MODES.map((entry) => (
           <button

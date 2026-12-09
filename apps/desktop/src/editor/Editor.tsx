@@ -34,6 +34,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { mcpadEditorTheme, mcpadHighlighting } from "./editorTheme.ts";
 import { previewExtensions, sourceExtensions } from "./livePreview.ts";
 import type { EditorMode } from "./livePreview.ts";
+import { applyEditorZoom, nextZoom } from "./zoom.ts";
 import {
   DEFAULT_SEARCH_OPTIONS,
   buildReplaceAll,
@@ -82,6 +83,10 @@ export interface EditorProps {
   searchable?: boolean;
   /** Called when the user asks for the line number field. */
   onRequestGotoLine?: () => void;
+  /** The size of the letters of the editor. */
+  zoom?: number;
+  /** The user changed the size of the letters. */
+  onZoomChange?: (zoom: number) => void;
 }
 
 /**
@@ -110,7 +115,16 @@ function plural(count: number, one: string, few: string, many: string): string {
  * it speaks the language of the application and follows the active theme.
  */
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
-  { value, readOnly = false, onChange, onCursor, searchable = true, onRequestGotoLine },
+  {
+    value,
+    readOnly = false,
+    onChange,
+    onCursor,
+    searchable = true,
+    onRequestGotoLine,
+    zoom = 1,
+    onZoomChange,
+  },
   ref,
 ) {
   const host = useRef<HTMLDivElement | null>(null);
@@ -123,10 +137,14 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const onCursorRef = useRef(onCursor);
   const gotoRequestRef = useRef(onRequestGotoLine);
   const searchableRef = useRef(searchable);
+  const zoomRef = useRef(zoom);
+  const onZoomChangeRef = useRef(onZoomChange);
   onChangeRef.current = onChange;
   onCursorRef.current = onCursor;
   gotoRequestRef.current = onRequestGotoLine;
   searchableRef.current = searchable;
+  zoomRef.current = zoom;
+  onZoomChangeRef.current = onZoomChange;
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [pattern, setPattern] = useState("");
@@ -351,6 +369,17 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     const instance = new EditorView({ state, parent: host.current });
     view.current = instance;
 
+    // The wheel of the mouse with the Ctrl key changes the size of the letters.
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const next = nextZoom(zoomRef.current, event.deltaY < 0);
+      zoomRef.current = next;
+      onZoomChangeRef.current?.(next);
+    };
+    instance.scrollDOM.addEventListener("wheel", onWheel, { passive: false });
+    applyEditorZoom(instance.dom, zoomRef.current);
+
     // The state bar needs the size of the document right away, before the
     // first move of the caret.
     onCursorRef.current?.({
@@ -362,6 +391,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     });
 
     return () => {
+      instance.scrollDOM.removeEventListener("wheel", onWheel);
       instance.destroy();
       view.current = null;
     };
@@ -378,6 +408,13 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       changes: { from: 0, to: current.length, insert: value },
     });
   }, [value]);
+
+  // The size of the letters follows the zoom of the application.
+  useEffect(() => {
+    const instance = view.current;
+    if (!instance) return;
+    applyEditorZoom(instance.dom, zoom);
+  }, [zoom]);
 
   useEffect(() => {
     view.current?.dispatch({

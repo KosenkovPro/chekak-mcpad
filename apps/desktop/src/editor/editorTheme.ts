@@ -37,7 +37,7 @@ export const mcpadEditorTheme = EditorView.theme(
       color: "var(--mcpad-editor-fg)",
       backgroundColor: "var(--mcpad-editor-bg)",
       height: "100%",
-      fontSize: "var(--mcpad-typography-font-size-md)",
+      fontSize: "var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-md))",
     },
     "&.cm-focused": {
       outline: "none",
@@ -60,6 +60,11 @@ export const mcpadEditorTheme = EditorView.theme(
       color: "var(--mcpad-color-semantic-editor-gutter-text)",
       border: "none",
       fontFamily: "var(--mcpad-typography-font-family-mono)",
+    },
+    ".cm-lineNumbers .cm-gutterElement": {
+      padding: "0 10px 0 4px",
+      minWidth: "38px",
+      textAlign: "right",
     },
     ".cm-activeLine": {
       backgroundColor: "var(--mcpad-color-semantic-editor-active-line)",

@@ -23,6 +23,8 @@ struct AppState {
     service: Mutex<Option<VaultService>>,
     /// The vault the application was started with.
     initial: Option<String>,
+    /// The file the application was started with, relative to the vault.
+    file: Option<String>,
 }
 
 impl AppState {
@@ -157,6 +159,15 @@ fn initial_vault(state: State<'_, AppState>) -> Option<String> {
     state.initial.clone()
 }
 
+/// The file the application was started with, relative to the vault.
+///
+/// A document given on the command line opens in the first tab, the way a text
+/// editor opens it.
+#[tauri::command]
+fn initial_file(state: State<'_, AppState>) -> Option<String> {
+    state.file.clone()
+}
+
 /// The status of the MCP server of the application.
 #[tauri::command]
 fn mcp_status(state: State<'_, McpState>) -> McpStatus {
@@ -205,23 +216,72 @@ fn open_vault(root: String, state: State<'_, AppState>, mcp: State<'_, McpState>
     Ok(())
 }
 
-/// Decides which vault the application starts with.
+/// Decides which vault the application starts with and which file it opens.
 ///
 /// The path from the command line wins, then the vault of the previous run.
-fn resolve_vault(argument: Option<String>) -> Option<String> {
+fn resolve_target(argument: Option<String>) -> (Option<String>, Option<String>) {
+    let known = last_vault();
     match argument {
-        Some(root) => Some(root),
-        None => last_vault().map(|path| path.to_string_lossy().into_owned()),
+        Some(raw) => {
+            let (vault, file) = split_target(Path::new(&raw), known.as_deref());
+            (vault.map(|path| path.to_string_lossy().into_owned()), file)
+        }
+        None => (known.map(|path| path.to_string_lossy().into_owned()), None),
     }
+}
+
+/// Splits the target of the command line into a vault and a file.
+///
+/// A file opens the directory that holds it as the vault, the way a text
+/// editor opens a document. A directory is the vault itself. A file of a vault
+/// the application already knows keeps that vault.
+fn split_target(argument: &Path, known: Option<&Path>) -> (Option<PathBuf>, Option<String>) {
+    let path = absolute_path(argument);
+    let is_file = std::fs::metadata(&path)
+        .map(|meta| meta.is_file())
+        .unwrap_or(false);
+    if !is_file {
+        return (Some(path), None);
+    }
+
+    if let Some(vault) = known {
+        if let Ok(relative) = path.strip_prefix(vault) {
+            let name = relative.to_string_lossy().replace('\\', "/");
+            if !name.is_empty() {
+                return (Some(vault.to_path_buf()), Some(name));
+            }
+        }
+    }
+
+    let Some(parent) = path.parent() else {
+        return (Some(path), None);
+    };
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    (Some(parent.to_path_buf()), Some(name))
+}
+
+/// Makes a path absolute, so the vault of the application never depends on the
+/// current directory of the process.
+fn absolute_path(path: &Path) -> PathBuf {
+    if path.is_absolute() {
+        return path.to_path_buf();
+    }
+    std::env::current_dir()
+        .map(|dir| dir.join(path))
+        .unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Starts the desktop shell.
 ///
 /// The first argument is the vault to open, exactly like the planned `ckm .`
-/// command of the command line interface.
+/// command of the command line interface. A file opens its directory as the
+/// vault and the document itself in the first tab.
 pub fn run() {
     let argument = std::env::args().nth(1).filter(|arg| !arg.starts_with('-'));
-    let initial = resolve_vault(argument);
+    let (initial, file) = resolve_target(argument);
 
     tauri::Builder::default()
         .setup(move |app| {
@@ -238,6 +298,7 @@ pub fn run() {
             app.manage(AppState {
                 service: Mutex::new(service),
                 initial: initial.clone(),
+                file: file.clone(),
             });
 
             // The MCP server listens on the loopback interface from the start
@@ -265,6 +326,7 @@ pub fn run() {
             list_themes,
             load_theme,
             initial_vault,
+            initial_file,
             open_vault,
             mcp_status,
             mcp_pending_writes,
@@ -272,4 +334,55 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the MCPad shell");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_opens_the_directory_that_holds_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("note.md");
+        std::fs::write(&file, "# note").unwrap();
+
+        let (vault, name) = split_target(&file, None);
+
+        assert_eq!(vault, Some(dir.path().to_path_buf()));
+        assert_eq!(name, Some("note.md".to_string()));
+    }
+
+    #[test]
+    fn a_directory_is_the_vault_itself() {
+        let dir = tempfile::tempdir().unwrap();
+
+        let (vault, name) = split_target(dir.path(), None);
+
+        assert_eq!(vault, Some(dir.path().to_path_buf()));
+        assert_eq!(name, None);
+    }
+
+    #[test]
+    fn a_file_of_a_known_vault_keeps_that_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("notes").join("note.md");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "# note").unwrap();
+
+        let (vault, name) = split_target(&file, Some(dir.path()));
+
+        assert_eq!(vault, Some(dir.path().to_path_buf()));
+        assert_eq!(name, Some("notes/note.md".to_string()));
+    }
+
+    #[test]
+    fn a_missing_path_stays_the_vault() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("nowhere");
+
+        let (vault, name) = split_target(&missing, None);
+
+        assert_eq!(vault, Some(missing));
+        assert_eq!(name, None);
+    }
 }

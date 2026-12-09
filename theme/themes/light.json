@@ -96,7 +96,7 @@
         "editor": {
           "bg": "#ffffff",
           "gutterBg": "#f7f8fa",
-          "gutterText": "#6b7280",
+          "gutterText": "#4b5563",
           "activeLine": "#f1f5f9",
           "selection": "#bfdbfe",
           "selectionInactive": "#e0e7ff",

@@ -11,6 +11,7 @@ import type {
 } from "./bridge/index.ts";
 import { Editor } from "./editor/Editor.tsx";
 import type { CursorPosition, EditorHandle } from "./editor/Editor.tsx";
+import { readZoom, saveZoom } from "./editor/zoom.ts";
 import { Icon } from "./ui/Icon.tsx";
 import { CommandPalette } from "./ui/CommandPalette.tsx";
 import { GraphView } from "./ui/GraphView.tsx";
@@ -137,7 +138,7 @@ export function App() {
   const [leftMode, setLeftMode] = useState<LeftMode>("files");
   const [rightMode, setRightMode] = useState<RightMode>("outline");
   const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
 
@@ -152,6 +153,12 @@ export function App() {
   const [tags, setTags] = useState<TagCount[]>([]);
   const [backlinks, setBacklinks] = useState<HitsByFile>([]);
   const [mentions, setMentions] = useState<HitsByFile>([]);
+
+  // The field that filters the files of the tree by their name.
+  const [fileFilter, setFileFilter] = useState("");
+
+  // The size of the letters of the editor.
+  const [zoom, setZoom] = useState<number>(() => readZoom());
 
   // The rest of the shell.
   const [cursor, setCursor] = useState<CursorPosition>({
@@ -201,6 +208,12 @@ export function App() {
     }
   }, []);
 
+  /** Keeps the size of the letters of the editor for the next run. */
+  const changeZoom = useCallback((value: number) => {
+    setZoom(value);
+    saveZoom(value);
+  }, []);
+
   // Startup: theme, files, the session of the previous run and the layout.
   useEffect(() => {
     void (async () => {
@@ -216,6 +229,9 @@ export function App() {
           await bridge.openVault(initial);
           setVaultPath(initial);
         }
+
+        // A document given on the command line opens in the first tab.
+        const initialFile = await bridge.initialFile();
 
         const vaultFiles = await refreshFiles();
 
@@ -273,6 +289,38 @@ export function App() {
         setPanes(tree);
         setActivePaneId(activeLeaf.id);
         setBookmarks(saved?.bookmarks ?? []);
+
+        // The document of the command line takes the place of the active tab.
+        if (initialFile) {
+          try {
+            const document = await bridge.readFile(initialFile);
+            const draft = await bridge.loadDraft(initialFile);
+            setDocuments((current) => ({
+              ...current,
+              [initialFile]: draft ? { ...document, text: draft } : document,
+            }));
+            if (draft) {
+              setDirty((current) => ({ ...current, [initialFile]: true }));
+            }
+            setTabs((current) =>
+              current.some((tab) => tab.id === initialFile)
+                ? current
+                : [
+                    ...current,
+                    {
+                      id: initialFile,
+                      name: initialFile.split("/").pop() ?? initialFile,
+                      kind: kindOf(initialFile),
+                      pinned: false,
+                    },
+                  ],
+            );
+            setPanes((current) => setPaneTab(current, activeLeaf.id, initialFile));
+          } catch (error) {
+            setStatus(`Не удалось открыть файл: ${(error as Error).message}`);
+          }
+        }
+
         restored.current = true;
       } catch (error) {
         setStatus(`Ошибка запуска: ${(error as Error).message}`);
@@ -953,11 +1001,13 @@ export function App() {
             onChange={(text) => change(document.path, text)}
             onCursor={pane.id === activePaneId ? setCursor : undefined}
             onRequestGotoLine={() => gotoInput.current?.focus()}
+            zoom={zoom}
+            onZoomChange={changeZoom}
           />
         </>
       );
     },
-    [activePaneId, change, documents, files, loadFull, openFile, searchTag, vaultPath],
+    [activePaneId, change, changeZoom, documents, files, loadFull, openFile, searchTag, vaultPath, zoom],
   );
 
   const ordered = useMemo(
@@ -1075,6 +1125,8 @@ export function App() {
             files={files}
             activePath={activeTabId}
             onOpen={(path) => void openFile(path)}
+            filter={fileFilter}
+            onFilterChange={setFileFilter}
             query={query}
             onQueryChange={setQuery}
             hits={hits}

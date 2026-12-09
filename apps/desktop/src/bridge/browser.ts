@@ -109,6 +109,10 @@ export const browserBridge: Bridge = {
     return null;
   },
 
+  async initialFile(): Promise<string | null> {
+    return null;
+  },
+
   async openVault(): Promise<void> {
     // Nothing to do, the browser bridge always uses the sample vault.
   },

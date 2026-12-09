@@ -37,6 +37,22 @@
     ],
     "category": "DeveloperTool",
     "shortDescription": "AI-first text editor and local-first knowledge base",
-    "longDescription": "MCPad is a fast, cross platform text editor and local-first knowledge base with a built-in MCP server, native voice dictation and .canvas boards."
+    "longDescription": "MCPad is a fast, cross platform text editor and local-first knowledge base with a built-in MCP server, native voice dictation and .canvas boards.",
+    "fileAssociations": [
+      {
+        "ext": ["md"],
+        "name": "MCPad.Markdown",
+        "description": "MCPad Markdown",
+        "role": "Editor",
+        "mimeType": "text/markdown"
+      },
+      {
+        "ext": ["txt"],
+        "name": "MCPad.PlainText",
+        "description": "MCPad Text",
+        "role": "Editor",
+        "mimeType": "text/plain"
+      }
+    ]
   }
 }

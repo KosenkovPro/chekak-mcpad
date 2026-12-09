@@ -14,7 +14,7 @@
     "icons:install": "node scripts/install-icons.mjs",
     "icons:check": "node scripts/install-icons.mjs --check",
     "icons:update": "node scripts/install-icons.mjs --update",
-    "test": "node --test apps/desktop/src/theme/engine.test.ts apps/desktop/src/theme/icons.test.ts apps/desktop/src/editor/search.test.ts apps/desktop/src/editor/markdownRanges.test.ts apps/desktop/src/editor/livePreview.test.ts apps/desktop/src/workspace/layout.test.ts apps/desktop/src/workspace/markdown.test.ts apps/desktop/src/workspace/fuzzy.test.ts apps/desktop/src/workspace/query.test.ts apps/desktop/src/graph/query.test.ts apps/desktop/src/graph/build.test.ts apps/desktop/src/graph/forces.test.ts apps/desktop/src/graph/local.test.ts apps/desktop/src/graph/types.test.ts apps/desktop/src/workspace/vaultFiles.test.ts src/workspace/vaultFiles.test.ts",
+    "test": "node --test apps/desktop/src/theme/engine.test.ts apps/desktop/src/theme/icons.test.ts apps/desktop/src/editor/search.test.ts apps/desktop/src/editor/markdownRanges.test.ts apps/desktop/src/editor/livePreview.test.ts apps/desktop/src/editor/zoom.test.ts apps/desktop/src/workspace/layout.test.ts apps/desktop/src/workspace/markdown.test.ts apps/desktop/src/workspace/fuzzy.test.ts apps/desktop/src/workspace/query.test.ts apps/desktop/src/workspace/fileTree.test.ts apps/desktop/src/graph/query.test.ts apps/desktop/src/graph/build.test.ts apps/desktop/src/graph/forces.test.ts apps/desktop/src/graph/local.test.ts apps/desktop/src/graph/types.test.ts apps/desktop/src/workspace/vaultFiles.test.ts src/workspace/vaultFiles.test.ts",
     "check": "npm run themes:validate && npm test"
   }
 }

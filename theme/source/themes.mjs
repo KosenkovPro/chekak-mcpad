@@ -133,7 +133,7 @@ const DARK = {
         editor: {
           bg: "#1c2027",
           gutterBg: "#16191f",
-          gutterText: "#8a93a3",
+          gutterText: "#a7b1c2",
           activeLine: "#232833",
           selection: "#2f3b52",
           selectionInactive: "#242a36",
@@ -247,7 +247,7 @@ const LIGHT = {
         editor: {
           bg: "#ffffff",
           gutterBg: "#f7f8fa",
-          gutterText: "#6b7280",
+          gutterText: "#4b5563",
           activeLine: "#f1f5f9",
           selection: "#bfdbfe",
           selectionInactive: "#e0e7ff",
@@ -361,7 +361,7 @@ const HIGH_CONTRAST = {
         editor: {
           bg: "#000000",
           gutterBg: "#000000",
-          gutterText: "#c0c0c0",
+          gutterText: "#e0e0e0",
           activeLine: "#141414",
           selection: "#003fb3",
           selectionInactive: "#262626",

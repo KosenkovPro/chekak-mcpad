@@ -69,26 +69,26 @@
 }
 
 .cm-content .cm-md-h1 {
-  font-size: var(--mcpad-typography-font-size-xxl);
+  font-size: var(--mcpad-editor-font-size-xxl, var(--mcpad-typography-font-size-xxl));
   font-weight: var(--mcpad-typography-font-weight-bold);
 }
 
 .cm-content .cm-md-h2 {
-  font-size: var(--mcpad-typography-font-size-xl);
+  font-size: var(--mcpad-editor-font-size-xl, var(--mcpad-typography-font-size-xl));
   font-weight: var(--mcpad-typography-font-weight-bold);
 }
 
 .cm-content .cm-md-h3 {
-  font-size: var(--mcpad-typography-font-size-lg);
+  font-size: var(--mcpad-editor-font-size-lg, var(--mcpad-typography-font-size-lg));
 }
 
 .cm-content .cm-md-h4 {
-  font-size: var(--mcpad-typography-font-size-md);
+  font-size: var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-md));
 }
 
 .cm-content .cm-md-h5,
 .cm-content .cm-md-h6 {
-  font-size: var(--mcpad-typography-font-size-md);
+  font-size: var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-md));
   color: var(--mcpad-color-semantic-text-secondary);
 }
 

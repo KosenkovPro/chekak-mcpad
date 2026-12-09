@@ -103,6 +103,16 @@
   background: var(--mcpad-bg-sunken);
 }
 
+/* The field that filters the files stands above the modes of the sidebar */
+.app-sidebar-filter {
+  margin-top: var(--mcpad-spacing-md);
+  margin-bottom: var(--mcpad-spacing-sm);
+}
+
+.app-sidebar-filter input {
+  font-size: var(--mcpad-typography-font-size-sm);
+}
+
 .app-sidebar-search input {
   flex: 1;
   min-width: 0;

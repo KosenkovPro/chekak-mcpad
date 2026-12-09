@@ -21,6 +21,10 @@ export const tauriBridge: Bridge = {
     return invoke<string | null>("initial_vault");
   },
 
+  async initialFile(): Promise<string | null> {
+    return invoke<string | null>("initial_file");
+  },
+
   async openVault(root: string): Promise<void> {
     await invoke("open_vault", { root });
   },
