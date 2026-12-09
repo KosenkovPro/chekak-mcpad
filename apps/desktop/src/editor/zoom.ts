@@ -7,6 +7,9 @@
  * survives the restart.
  */
 
+import type { Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+
 /** The smallest zoom of the editor. */
 export const MIN_ZOOM = 0.6;
 
@@ -91,4 +94,20 @@ export function applyEditorZoom(element: HTMLElement, zoom: number): void {
   for (const [step, size] of Object.entries(editorFontSizes(zoom))) {
     element.style.setProperty(`--mcpad-editor-font-size-${step}`, size);
   }
+}
+
+/**
+ * The theme of the editor for the given zoom.
+ *
+ * CodeMirror measures the lines of the editor again whenever its theme
+ * changes, therefore the numbers of the gutter stand at the height of their
+ * lines after the zoom. The theme holds no colour of its own: the sizes come
+ * from the tokens of the active theme.
+ */
+export function zoomTheme(zoom: number): Extension {
+  return EditorView.theme({
+    "&": {
+      "--mcpad-editor-zoom": String(zoom),
+    },
+  });
 }

@@ -38,6 +38,9 @@ export const mcpadEditorTheme = EditorView.theme(
       backgroundColor: "var(--mcpad-editor-bg)",
       height: "100%",
       fontSize: "var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-md))",
+      // The height of the line belongs to the whole editor, therefore the
+      // numbers of the gutter stand exactly at the height of their lines.
+      lineHeight: "var(--mcpad-editor-line-height, var(--mcpad-typography-line-height-normal))",
     },
     "&.cm-focused": {
       outline: "none",
@@ -45,7 +48,6 @@ export const mcpadEditorTheme = EditorView.theme(
     ".cm-content": {
       caretColor: "var(--mcpad-editor-cursor)",
       fontFamily: "var(--mcpad-typography-font-family-mono)",
-      lineHeight: "var(--mcpad-typography-line-height-normal)",
       padding: "var(--mcpad-spacing-md, 8px) 0",
     },
     ".cm-cursor, .cm-dropCursor": {
@@ -65,6 +67,7 @@ export const mcpadEditorTheme = EditorView.theme(
       padding: "0 10px 0 4px",
       minWidth: "38px",
       textAlign: "right",
+      fontVariantNumeric: "tabular-nums",
     },
     ".cm-activeLine": {
       backgroundColor: "var(--mcpad-color-semantic-editor-active-line)",

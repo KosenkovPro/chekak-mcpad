@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { MAX_ZOOM, MIN_ZOOM, clampZoom, nextZoom } from "./zoom.ts";
+import { MAX_ZOOM, MIN_ZOOM, clampZoom, nextZoom, zoomTheme } from "./zoom.ts";
 
 describe("the zoom of the editor", () => {
   it("holds the zoom inside the borders", () => {
@@ -23,5 +23,12 @@ describe("the zoom of the editor", () => {
   it("stops at the borders", () => {
     assert.equal(nextZoom(MAX_ZOOM, true), MAX_ZOOM);
     assert.equal(nextZoom(MIN_ZOOM, false), MIN_ZOOM);
+  });
+
+  it("makes a new theme for every call", () => {
+    // CodeMirror measures the lines again when the theme changes, therefore
+    // the numbers of the gutter follow the height of their lines.
+    assert.notEqual(zoomTheme(1), zoomTheme(1.1));
+    assert.notEqual(zoomTheme(1.1), zoomTheme(1.1));
   });
 });

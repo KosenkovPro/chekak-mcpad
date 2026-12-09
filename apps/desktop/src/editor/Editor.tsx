@@ -34,7 +34,7 @@ import { Icon } from "../ui/Icon.tsx";
 import { mcpadEditorTheme, mcpadHighlighting } from "./editorTheme.ts";
 import { previewExtensions, sourceExtensions } from "./livePreview.ts";
 import type { EditorMode } from "./livePreview.ts";
-import { applyEditorZoom, nextZoom } from "./zoom.ts";
+import { applyEditorZoom, nextZoom, zoomTheme } from "./zoom.ts";
 import {
   DEFAULT_SEARCH_OPTIONS,
   buildReplaceAll,
@@ -131,6 +131,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const view = useRef<EditorView | null>(null);
   const readOnlyCompartment = useRef(new Compartment()).current;
   const previewCompartment = useRef(new Compartment()).current;
+  const zoomCompartment = useRef(new Compartment()).current;
   const modeApplied = useRef(false);
 
   const onChangeRef = useRef(onChange);
@@ -327,6 +328,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         mcpadEditorTheme,
         mcpadHighlighting,
         previewCompartment.of(previewExtensions()),
+        zoomCompartment.of(zoomTheme(zoomRef.current)),
         // The shortcuts of MCPad come first, so they win over the defaults.
         keymap.of([
           { key: "Mod-f", run: () => (openSearch(false), true) },
@@ -414,7 +416,12 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     const instance = view.current;
     if (!instance) return;
     applyEditorZoom(instance.dom, zoom);
-  }, [zoom]);
+    // A new theme tells CodeMirror to measure the lines of the editor again,
+    // therefore the numbers of the gutter follow the height of their lines.
+    instance.dispatch({
+      effects: zoomCompartment.reconfigure(zoomTheme(zoom)),
+    });
+  }, [zoom, zoomCompartment]);
 
   useEffect(() => {
     view.current?.dispatch({
