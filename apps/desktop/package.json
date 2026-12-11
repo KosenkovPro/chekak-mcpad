@@ -1,6 +1,6 @@
 {
   "name": "@mcpad/desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "MCPad desktop shell (Tauri v2 + CodeMirror 6 + React Flow)",

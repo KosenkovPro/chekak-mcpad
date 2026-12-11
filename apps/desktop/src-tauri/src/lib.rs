@@ -7,9 +7,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use mcpad_app::{last_vault, load_theme as load_theme_file, remember_vault};
+use mcpad_app::{last_vault, remember_vault};
 use mcpad_app::{OpenDocument, SearchHit, SearchOptions, VaultFile, VaultService};
 use mcpad_core::session::Session;
+use mcpad_core::theme::Theme;
 use mcpad_core::{Error, Result};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -140,21 +141,43 @@ fn discard_draft(path: String, state: State<'_, AppState>) -> Result<()> {
     state.service()?.discard_draft(&path)
 }
 
+/// The built-in themes, compiled into the application.
+///
+/// A release must not depend on the directory it was built in, so the
+/// documents are embedded instead of being read from the file system.
+const BUILT_IN_THEMES: [(&str, &str); 3] = [
+    ("dark", include_str!("../../../../theme/themes/dark.json")),
+    ("light", include_str!("../../../../theme/themes/light.json")),
+    (
+        "high-contrast",
+        include_str!("../../../../theme/themes/high-contrast.json"),
+    ),
+];
+
 /// Names of the built-in themes.
 #[tauri::command]
 fn list_themes() -> Vec<String> {
-    vec![
-        "dark".to_string(),
-        "light".to_string(),
-        "high-contrast".to_string(),
-    ]
+    BUILT_IN_THEMES
+        .iter()
+        .map(|(name, _)| (*name).to_string())
+        .collect()
 }
 
 /// Loads a theme by name.
 #[tauri::command]
 fn load_theme(name: String) -> Result<serde_json::Value> {
-    let theme = load_theme_file(&themes_dir(), &name)?;
+    let theme = built_in_theme(&name)?;
     serde_json::to_value(theme).map_err(Error::from)
+}
+
+/// Parses an embedded theme.
+fn built_in_theme(name: &str) -> Result<Theme> {
+    let source = BUILT_IN_THEMES
+        .iter()
+        .find(|(built_in, _)| *built_in == name)
+        .map(|(_, source)| *source)
+        .ok_or_else(|| Error::Config(format!("there is no built-in theme `{name}`")))?;
+    Theme::from_json(source)
 }
 
 /// The vault the application was started with, if there is one.
@@ -246,16 +269,6 @@ fn window_is_maximized(window: tauri::WebviewWindow) -> Result<bool> {
     window
         .is_maximized()
         .map_err(|error| window_error("checked", error))
-}
-
-/// The directory with the built-in themes, bundled with the application.
-fn themes_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("..")
-        .join("theme")
-        .join("themes")
 }
 
 /// Opens a vault and makes it the working directory of the application.
@@ -447,5 +460,21 @@ mod tests {
 
         assert_eq!(vault, Some(missing));
         assert_eq!(name, None);
+    }
+
+    #[test]
+    fn every_built_in_theme_is_embedded_and_parses() {
+        let names = list_themes();
+        assert_eq!(names, ["dark", "light", "high-contrast"]);
+
+        for name in names {
+            let theme = built_in_theme(&name).expect("a built-in theme must parse");
+            assert_eq!(theme.mode.as_str(), name);
+        }
+    }
+
+    #[test]
+    fn an_unknown_theme_is_reported() {
+        assert!(built_in_theme("nope").is_err());
     }
 }

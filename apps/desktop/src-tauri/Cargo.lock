@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "mcpad-core",
  "mcpad-text",
@@ -1896,7 +1896,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "globset",
  "serde",
@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-desktop"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "mcpad-app",
  "mcpad-core",
@@ -1921,7 +1921,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-mcp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "mcpad-app",
  "mcpad-core",
@@ -1932,7 +1932,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-text"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "encoding_rs",
  "mcpad-core",
