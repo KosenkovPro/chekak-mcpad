@@ -35,6 +35,17 @@ function widgetRanges(state: EditorState): Array<[number, number]> {
   return result;
 }
 
+/** The parts of the text that the layer draws with a class. */
+function markedRanges(state: EditorState, className: string): Array<[number, number]> {
+  const result: Array<[number, number]> = [];
+
+  buildLivePreview(state).between(0, state.doc.length, (from, to, value) => {
+    if (value.spec.class === className) result.push([from, to]);
+  });
+
+  return result;
+}
+
 test("the markers of a line the caret does not stand on are hidden", () => {
   const text = "# Заголовок\n\nобычный текст";
   const state = stateOf(text, text.length);
@@ -93,6 +104,29 @@ test("a checkbox becomes a box of the interface", () => {
   const widgets = widgetRanges(state);
   assert.equal(widgets.length, 1);
   assert.equal(text.slice(widgets[0][0], widgets[0][1]), "[ ]");
+});
+
+test("the text of a done item is crossed out with the space after the box", () => {
+  const text = "- [x] сделано";
+  const state = stateOf(text, text.length);
+
+  const done = markedRanges(state, "cm-md-task-done");
+  assert.deepEqual(done, [[5, text.length]]);
+  assert.equal(text.slice(done[0][0], done[0][1]), " сделано");
+});
+
+test("the text of an open item is not crossed out", () => {
+  const text = "- [ ] задача";
+  const state = stateOf(text, text.length);
+
+  assert.deepEqual(markedRanges(state, "cm-md-task-done"), []);
+});
+
+test("the text of a done item stays crossed out while the caret stands on it", () => {
+  const text = "- [x] сделано";
+  const state = stateOf(text, 3);
+
+  assert.deepEqual(markedRanges(state, "cm-md-task-done"), [[5, text.length]]);
 });
 
 test("a horizontal rule becomes a line of the interface", () => {

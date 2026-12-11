@@ -7,8 +7,8 @@
  */
 
 .graph-view {
-  --graph-node: var(--mcpad-fg-muted);
-  --graph-node-focused: var(--mcpad-accent);
+  --graph-node: var(--mcpad-fg-secondary);
+  --graph-node-focused: var(--mcpad-color-semantic-canvas-node-selected);
   --graph-node-tag: var(--mcpad-color-semantic-status-success);
   --graph-node-attachment: var(--mcpad-color-semantic-status-warning);
   --graph-node-unresolved: var(--mcpad-fg-muted);

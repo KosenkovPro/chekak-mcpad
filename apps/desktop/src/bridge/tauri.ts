@@ -47,8 +47,8 @@ export const tauriBridge: Bridge = {
     encoding?: string,
     lineEnding?: string,
     complete = true,
-  ): Promise<void> {
-    await invoke("write_file", { path, text, encoding, lineEnding, complete });
+  ): Promise<string> {
+    return invoke<string>("write_file", { path, text, encoding, lineEnding, complete });
   },
 
   async convertFile(path: string, encoding?: string, lineEnding?: string): Promise<void> {
@@ -116,6 +116,26 @@ export const tauriBridge: Bridge = {
 
   onMcpSettled(handler: (id: string) => void): () => void {
     return watch<string>("mcp://write-settled", handler);
+  },
+
+  async windowStartDragging(): Promise<void> {
+    await invoke("window_start_dragging");
+  },
+
+  async windowMinimize(): Promise<void> {
+    await invoke("window_minimize");
+  },
+
+  async windowToggleMaximize(): Promise<void> {
+    await invoke("window_toggle_maximize");
+  },
+
+  async windowClose(): Promise<void> {
+    await invoke("window_close");
+  },
+
+  async windowIsMaximized(): Promise<boolean> {
+    return invoke<boolean>("window_is_maximized");
   },
 };
 

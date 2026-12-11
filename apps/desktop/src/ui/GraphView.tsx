@@ -155,7 +155,10 @@ function GraphNodeView({ data }: NodeProps<Node<GraphNodeData>>) {
         className="graph-node-label"
         style={{
           fontSize: data.fontSize * scale,
-          marginTop: 5 * scale,
+          // The baseline of the name stands 1.25em under the circle: 20px at
+          // 16px, 22.25px at 18px. The margin is a quarter of the size of the
+          // letters, so that it follows the zoom with them.
+          marginTop: "0.25em",
           opacity: alpha * data.opacity,
         }}
       >

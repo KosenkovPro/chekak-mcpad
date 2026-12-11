@@ -30,24 +30,6 @@ export interface TabBarProps {
   onNew(): void;
 }
 
-/** The icon that stands for the kind of a file. */
-function iconForKind(kind: string): string {
-  switch (kind) {
-    case "canvas":
-      return "canvas";
-    case "note":
-      return "note";
-    default:
-      return "file";
-  }
-}
-
-/** The icon that stands for the tab. */
-function iconForTab(tab: Tab): string {
-  if (tab.view === "graph" || tab.view === "local-graph") return "graph";
-  return iconForKind(tab.kind);
-}
-
 /** The bar of open documents. */
 export function TabBar({
   tabs,
@@ -111,7 +93,6 @@ export function TabBar({
             }}
             title={tab.id}
           >
-            <Icon name={iconForTab(tab)} title={tab.kind} />
             {dirty[tab.id] && <span className="app-tab-dot">•</span>}
             <span className="app-tab-name">{tab.name}</span>
           </button>
@@ -136,7 +117,7 @@ export function TabBar({
         </span>
       ))}
       <button type="button" className="app-tab-new" onClick={onNew} title="Новая заметка">
-        <Icon name="file-plus" />
+        <Icon name="plus" />
       </button>
     </nav>
   );

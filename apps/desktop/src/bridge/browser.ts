@@ -125,12 +125,16 @@ export const browserBridge: Bridge = {
       size: new TextEncoder().encode(text).length,
     }));
 
-    files.push({
-      path: BIG_PATH,
-      name: "big.md",
-      kind: "note",
-      size: new TextEncoder().encode(BIG_TEXT).length,
-    });
+    // The huge sample file is not a part of the map until it is written, so
+    // it is added here; a written copy must not show up twice.
+    if (!(BIG_PATH in SAMPLE_FILES)) {
+      files.push({
+        path: BIG_PATH,
+        name: "big.md",
+        kind: "note",
+        size: new TextEncoder().encode(BIG_TEXT).length,
+      });
+    }
 
     return files;
   },
@@ -154,7 +158,7 @@ export const browserBridge: Bridge = {
       path,
       text,
       encoding: "UTF-8",
-      lineEnding: "LF",
+      lineEnding: text.includes("\r\n") ? "CRLF" : "LF",
       large: false,
     };
   },
@@ -176,10 +180,16 @@ export const browserBridge: Bridge = {
     path: string,
     text: string,
     _encoding?: string,
-    _lineEnding?: string,
+    lineEnding?: string,
     _complete?: boolean,
-  ): Promise<void> {
+  ): Promise<string> {
+    // A note is stored with LF, the way the vault service stores it.
+    if (path.endsWith(".md")) {
+      SAMPLE_FILES[path] = text.replace(/\r\n?/g, "\n");
+      return "LF";
+    }
     SAMPLE_FILES[path] = text;
+    return lineEnding ?? "LF";
   },
 
   async convertFile(): Promise<void> {
@@ -260,5 +270,25 @@ export const browserBridge: Bridge = {
 
   onMcpSettled(): () => void {
     return () => undefined;
+  },
+
+  async windowStartDragging(): Promise<void> {
+    // A browser tab has no window of its own to move.
+  },
+
+  async windowMinimize(): Promise<void> {
+    // A browser tab has no window of its own to minimize.
+  },
+
+  async windowToggleMaximize(): Promise<void> {
+    // A browser tab has no window of its own to maximize.
+  },
+
+  async windowClose(): Promise<void> {
+    // A browser tab is never closed by the shell.
+  },
+
+  async windowIsMaximized(): Promise<boolean> {
+    return false;
   },
 };

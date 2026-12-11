@@ -177,7 +177,8 @@ pub fn catalogue() -> Vec<Tool> {
                     "line_ending": {
                         "type": "string",
                         "description": "The line ending of the file, `LF` or `CRLF`. The line \
-                                       ending of the file is kept when it is not given."
+                                       ending of the file is kept when it is not given. A note \
+                                       (`.md`) is always written with `LF`."
                     }
                 },
                 "required": ["path", "text"],

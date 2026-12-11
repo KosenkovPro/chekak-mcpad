@@ -48,11 +48,11 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
   },
   folder: {
     set: "mcpad",
-    markup: '<path d="M3 7h6l2 2h10v10H3z"/>',
+    markup: '<path d="M0.75 4.5h6.75l2.25 2.25h13.5v15H0.75z"/>',
   },
   search: {
     set: "mcpad",
-    markup: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>',
+    markup: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/>',
   },
   settings: {
     set: "mcpad",
@@ -75,7 +75,11 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
   },
   "chevron-right": {
     set: "mcpad",
-    markup: '<path d="M9 5l7 7-7 7"/>',
+    markup: '<path d="M8 4.5l9 7.5-9 7.5"/>',
+  },
+  "chevron-down": {
+    set: "mcpad",
+    markup: '<path d="M6 9l6 6 6-6"/>',
   },
   check: {
     set: "mcpad",
@@ -123,7 +127,7 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
   },
   bookmark: {
     set: "mcpad",
-    markup: '<path d="M6 4h12v16l-6-4-6 4z"/>',
+    markup: '<path d="M3.75 2.25h16.5v19.5l-8.25-5.25-8.25 5.25z"/>',
   },
   tag: {
     set: "mcpad",
@@ -147,11 +151,13 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
   },
   back: {
     set: "mcpad",
-    markup: '<path d="M15 6l-6 6 6 6"/>',
+    markup:
+      '<path d="M19 12H6" stroke-width="2"/><path d="M12.75 5.5L6 12l6.75 6.5" stroke-width="2"/>',
   },
   forward: {
     set: "mcpad",
-    markup: '<path d="M9 6l6 6-6 6"/>',
+    markup:
+      '<path d="M5 12h13" stroke-width="2"/><path d="M11.25 5.5L18 12l-6.75 6.5" stroke-width="2"/>',
   },
   backlink: {
     set: "mcpad",
@@ -167,7 +173,61 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
   },
   "chevron-left": {
     set: "mcpad",
-    markup: '<path d="M15 5l-7 7 7 7"/>',
+    markup: '<path d="M16 4.5l-9 7.5 9 7.5"/>',
+  },
+  "panel-left": {
+    set: "mcpad",
+    // An outline of 15.9 x 14.5px with an outer radius of 3.3px, and a filled
+    // bar 3.75 x 9.1px, 1.4px from its edge.
+    markup:
+      '<rect x="0.975" y="2.1" width="21.9" height="19.8" rx="3.975" stroke-width="1.95"/><rect x="4.05" y="5.175" width="5.625" height="13.65" rx="1.5" fill="currentColor" stroke="none"/>',
+  },
+  "panel-right": {
+    set: "mcpad",
+    // The same outline and a partition 1.3px wide, 1.4px from its right edge.
+    markup:
+      '<rect x="0.975" y="2.1" width="21.9" height="19.8" rx="3.975" stroke-width="1.95"/><rect x="18" y="5.1" width="1.95" height="13.8" fill="currentColor" stroke="none"/>',
+  },
+  minimize: {
+    set: "mcpad",
+    markup: '<path d="M5.25 12.75h13.5"/>',
+  },
+  maximize: {
+    set: "mcpad",
+    markup: '<rect x="5.25" y="5.25" width="13.5" height="13.5"/>',
+  },
+  "window-restore": {
+    set: "mcpad",
+    markup: '<rect x="3.75" y="3.75" width="10.5" height="10.5"/><path d="M9.75 9.75V3.75h10.5v10.5h-6"/>',
+  },
+  "close-window": {
+    set: "mcpad",
+    markup: '<path d="M5.25 5.25l13.5 13.5M18.75 5.25L5.25 18.75"/>',
+  },
+  "sidebar-hide": {
+    set: "mcpad",
+    markup: '<path d="M7.275 4.275l9.45 7.725-9.45 7.725" stroke-width="2.35"/>',
+  },
+  "vault-chevron": {
+    set: "mcpad",
+    markup: '<path d="M16.725 4.275l-9.45 7.725 9.45 7.725" stroke-width="2.35"/>',
+  },
+  dots: {
+    set: "mcpad",
+    markup: '<path d="M12 5.25h.01M12 12h.01M12 18.75h.01" stroke-width="4.2"/>',
+  },
+  book: {
+    set: "mcpad",
+    markup:
+      '<path d="M0.75 2.25h6.75a4.5 4.5 0 0 1 4.5 4.5a4.5 4.5 0 0 1 4.5-4.5h6.75v15h-6.75a4.5 4.5 0 0 0-4.5 4.5a4.5 4.5 0 0 0-4.5-4.5H0.75z"/><path d="M12 6.75v15"/>',
+  },
+  "new-note": {
+    set: "mcpad",
+    markup: '<rect x="1.5" y="1.5" width="21" height="21" rx="4"/><path d="M12 7.5v9M7.5 12h9"/>',
+  },
+  "collapse-all": {
+    set: "mcpad",
+    markup: '<rect x="2.25" y="0.75" width="19.5" height="22.5" rx="3"/><path d="M2.25 6.75h19.5"/>',
   },
   history: {
     set: "mcpad",
@@ -186,6 +246,12 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
   code: {
     set: "mcpad",
     markup: '<path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/>',
+  },
+  "code-wide": {
+    set: "mcpad",
+    // The same glyph, drawn over a frame of 16 x 14px.
+    markup:
+      '<path d="M5.75 7.125L0.75 12l5 4.875"/><path d="M18.25 7.125L23.25 12l-5 4.875"/><path d="M14.5 2.25l-5 19.5"/>',
   },
   eye: {
     set: "mcpad",

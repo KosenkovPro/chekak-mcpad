@@ -4,16 +4,17 @@ import assert from "node:assert/strict";
 import { labelSize, nodeRadius, nodeScale } from "./types.ts";
 
 test("the radius of a node grows with the square root of its links", () => {
+  // Two measured notes: one link gives 8px, five links give 16.75px.
   assert.equal(nodeRadius(0, 1), 8);
-  assert.equal(nodeRadius(3, 1), 8);
-  assert.equal(nodeRadius(8, 1), 9);
+  assert.equal(nodeRadius(1, 1), 8);
+  assert.ok(Math.abs(nodeRadius(5, 1) - 16.75) < 0.15);
   assert.equal(nodeRadius(99, 1), 30);
   assert.equal(nodeRadius(4000, 1), 30);
 });
 
 test("the slider of the node size multiplies the radius", () => {
-  assert.equal(nodeRadius(8, 2), 18);
-  assert.equal(nodeRadius(8, 0.5), 4.5);
+  assert.equal(nodeRadius(1, 2), 16);
+  assert.equal(nodeRadius(1, 0.5), 4);
 });
 
 test("the name of a node grows with the circle", () => {

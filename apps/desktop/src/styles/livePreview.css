@@ -7,51 +7,6 @@
  * value of its own.
  */
 
-/* The head of the editor pane with the switch of the mode */
-.editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mcpad-spacing-sm);
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
-  border-bottom: 1px solid var(--mcpad-color-semantic-border-subtle);
-  background: var(--mcpad-color-semantic-surface-raised);
-}
-
-.editor-mode {
-  font-size: var(--mcpad-typography-font-size-xs);
-  color: var(--mcpad-color-semantic-text-muted);
-}
-
-.editor-mode-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mcpad-spacing-sm);
-  padding: 2px var(--mcpad-spacing-sm);
-  border: 1px solid transparent;
-  border-radius: var(--mcpad-radius-sm);
-  background: transparent;
-  color: var(--mcpad-color-semantic-text-secondary);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--mcpad-typography-font-size-xs);
-}
-
-.editor-mode-button:hover {
-  background: var(--mcpad-color-semantic-surface-hover);
-  color: var(--mcpad-color-semantic-text-primary);
-}
-
-.editor-mode-button.is-active {
-  background: var(--mcpad-color-semantic-surface-selected);
-  border-color: var(--mcpad-color-semantic-border-default);
-  color: var(--mcpad-color-semantic-accent-default);
-}
-
-.editor-mode-text {
-  white-space: nowrap;
-}
-
 /* The note is read in a proportional font, the source stays monospaced */
 .cm-content.cm-mcpad-preview {
   font-family: var(--mcpad-typography-font-family-sans);
@@ -65,30 +20,44 @@
 .cm-content .cm-md-heading {
   color: var(--mcpad-color-semantic-text-primary);
   font-weight: var(--mcpad-typography-font-weight-semibold);
-  line-height: var(--mcpad-typography-line-height-tight);
+  line-height: var(--mcpad-typography-line-height-heading);
+}
+
+/*
+ * The gap above a heading stands outside of its line, as the padding of a
+ * block wrapper. CodeMirror measures it as the space above the block, so the
+ * number of the gutter stays at the height of the heading itself.
+ */
+.cm-md-heading-gap {
+  padding-top: 18px;
+}
+
+/* The heading alone decides the height of its line. */
+.cm-line:has(.cm-md-heading) {
+  line-height: 1;
 }
 
 .cm-content .cm-md-h1 {
-  font-size: var(--mcpad-editor-font-size-xxl, var(--mcpad-typography-font-size-xxl));
+  font-size: var(--mcpad-editor-font-size-xxl, var(--mcpad-typography-font-size-editor-h1));
   font-weight: var(--mcpad-typography-font-weight-bold);
 }
 
 .cm-content .cm-md-h2 {
-  font-size: var(--mcpad-editor-font-size-xl, var(--mcpad-typography-font-size-xl));
+  font-size: var(--mcpad-editor-font-size-xl, var(--mcpad-typography-font-size-editor-h2));
   font-weight: var(--mcpad-typography-font-weight-bold);
 }
 
 .cm-content .cm-md-h3 {
-  font-size: var(--mcpad-editor-font-size-lg, var(--mcpad-typography-font-size-lg));
+  font-size: var(--mcpad-editor-font-size-lg, var(--mcpad-typography-font-size-editor-h3));
 }
 
 .cm-content .cm-md-h4 {
-  font-size: var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-md));
+  font-size: var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-editor));
 }
 
 .cm-content .cm-md-h5,
 .cm-content .cm-md-h6 {
-  font-size: var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-md));
+  font-size: var(--mcpad-editor-font-size-md, var(--mcpad-typography-font-size-editor));
   color: var(--mcpad-color-semantic-text-secondary);
 }
 
@@ -158,27 +127,67 @@
   background: var(--mcpad-color-semantic-border-default);
 }
 
-/* The box of a checkbox */
+/*
+ * The box of a checkbox: 16px with its frame. The text of the item stands 9px
+ * after the frame: the margin of the box and the space the source carries
+ * after the marker.
+ */
 .cm-md-checkbox {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  margin-right: var(--mcpad-spacing-sm);
-  border: 1px solid var(--mcpad-color-semantic-border-strong);
-  border-radius: var(--mcpad-radius-xs);
+  width: 16px;
+  height: 16px;
+  margin-right: 3.6px;
+  border: 1px solid var(--mcpad-color-component-checkbox-border);
+  border-radius: var(--mcpad-radius-sm);
   background: transparent;
-  color: var(--mcpad-color-semantic-accent-on);
-  font-size: 10px;
-  line-height: 1;
+  color: var(--mcpad-color-semantic-text-inverse);
   cursor: pointer;
-  vertical-align: middle;
+  /* The centre of the box stands 5px above the baseline of its line. */
+  vertical-align: -3px;
+}
+
+/* The box of a task stands 7px from the edge of the column of the text. */
+.cm-line:has(.cm-md-checkbox) .cm-md-list {
+  padding-left: 7px;
 }
 
 .cm-md-checkbox.is-checked {
   background: var(--mcpad-color-semantic-accent-default);
   border-color: var(--mcpad-color-semantic-accent-default);
+}
+
+/*
+ * The text of a done item is dimmed and crossed out. The line starts with the
+ * space that follows the box, as the box is not a part of the text.
+ */
+.cm-md-task-done {
+  color: var(--mcpad-color-semantic-text-secondary);
+  text-decoration: line-through;
+}
+
+/*
+ * The mark: 10 x 8px of ink with a stroke of 1.6px. The mark is taken out of
+ * the flow and fills the box under its frame: the baseline of a flex box
+ * follows the baseline of its first item, and a box with a mark would stand
+ * 1px lower than a box without one.
+ */
+.cm-md-checkbox svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.74;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The line of a checkbox is taller than the lines around it. */
+.cm-line:has(.cm-md-checkbox) {
+  line-height: 26.5px;
 }
 
 /* The raw rule of a line the user works on */

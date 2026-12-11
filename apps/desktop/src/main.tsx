@@ -7,6 +7,7 @@ import { App } from "./App.tsx";
 import "./styles/app.css";
 import "./styles/workspace.css";
 import "./styles/livePreview.css";
+import "./styles/noteHeader.css";
 import "./styles/graph.css";
 
 const root = document.getElementById("root");

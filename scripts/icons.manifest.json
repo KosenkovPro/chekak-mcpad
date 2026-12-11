@@ -135,16 +135,6 @@
       "sha256": "fbe45033ef093505d88dd56cc421290aebc51a5e9dd6c49b68bda588f4d952d9"
     },
     {
-      "name": "back",
-      "file": "arrow-left.svg",
-      "sha256": "12af90f1bb49b7ae62792ecf38d2fa8b39daa4753e39ebc3520d07482a90704f"
-    },
-    {
-      "name": "forward",
-      "file": "arrow-right.svg",
-      "sha256": "7e602a26d53e78ceb788f38cb89ec1d1091130c56d7829ca294b7ed0642277c6"
-    },
-    {
       "name": "backlink",
       "file": "arrow-down-left.svg",
       "sha256": "29ffd3602deaffe58e5d291a6145b122d671be9fbedf4fa3c80218c4bef2bbb5"

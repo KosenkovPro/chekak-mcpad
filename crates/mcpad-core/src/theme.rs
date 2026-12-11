@@ -517,7 +517,7 @@ mod tests {
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(merged.name, "My theme");
         assert_eq!(merged.tokens.color.semantic.surface.base, "#101010");
-        assert_eq!(merged.tokens.color.semantic.surface.raised, "#232833");
+        assert_eq!(merged.tokens.color.semantic.surface.raised, "#282828");
     }
 
     #[test]
@@ -529,7 +529,7 @@ mod tests {
 
         let (merged, errors) = base.merged_with(&over);
         assert_eq!(errors.len(), 1);
-        assert_eq!(merged.tokens.color.semantic.surface.base, "#1c2027");
+        assert_eq!(merged.tokens.color.semantic.surface.base, "#1c1c1c");
     }
 
     #[test]

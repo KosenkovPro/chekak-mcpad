@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  frontmatterBlock,
   noteName,
   parseFrontmatter,
   parseHeadings,
@@ -68,6 +69,41 @@ test("a note without properties keeps its text", () => {
   const { fields, body } = parseFrontmatter("# Title\n\ntext\n");
   assert.deepEqual(fields, {});
   assert.equal(body, "# Title\n\ntext\n");
+});
+
+test("the block of the properties knows where it stands", () => {
+  const text = "---\ntags: one\n---\nbody";
+  const block = frontmatterBlock(text);
+
+  assert.ok(block);
+  assert.equal(block.from, 0);
+  assert.equal(text.slice(block.to), "\nbody");
+  assert.deepEqual(block.fields, { tags: ["one"] });
+});
+
+test("the block of the properties ends with its closing line", () => {
+  const text = "---\r\na: 1\r\n\r\n---  \r\nbody";
+  const block = frontmatterBlock(text);
+
+  assert.ok(block);
+  assert.equal(text.slice(block.to), "\r\nbody");
+  assert.deepEqual(block.fields, { a: ["1"] });
+});
+
+test("an empty block of properties is still a block", () => {
+  const block = frontmatterBlock("---\n---\nbody");
+
+  assert.ok(block);
+  assert.equal(block.to, 7);
+  assert.deepEqual(block.fields, {});
+});
+
+test("a note that opens with a rule and never closes it has no properties", () => {
+  assert.equal(frontmatterBlock("# Title\n"), null);
+  assert.equal(frontmatterBlock("---"), null);
+  assert.equal(frontmatterBlock("---\ntags: one\nbody\n"), null);
+  // The closing line holds something else as well.
+  assert.equal(frontmatterBlock("---\ntags: one\n--- x\nbody\n"), null);
 });
 
 test("the name of a note drops the directory and the extension", () => {

@@ -132,15 +132,11 @@
           "activeBg": "#141414",
           "activeText": "#ffffff",
           "inactiveText": "#c0c0c0",
+          "newText": "#c0c0c0",
           "hoverBg": "#1c1c1c"
         },
         "sidebar": {
           "bg": "#000000",
-          "border": "#4a4a4a",
-          "text": "#e8e8e8"
-        },
-        "toolbar": {
-          "bg": "#0a0a0a",
           "border": "#4a4a4a",
           "text": "#e8e8e8"
         },
@@ -151,6 +147,9 @@
         "modal": {
           "overlay": "#000000b3",
           "bg": "#0a0a0a",
+          "border": "#ffffff"
+        },
+        "checkbox": {
           "border": "#ffffff"
         },
         "mcp": {
@@ -173,7 +172,15 @@
         "md": "13px",
         "lg": "15px",
         "xl": "18px",
-        "xxl": "22px"
+        "xxl": "22px",
+        "editor": "16px",
+        "editorH1": "25.6px",
+        "editorH2": "24px",
+        "editorH3": "20.8px",
+        "editorPropertyTitle": "16px",
+        "editorPropertyValue": "14px",
+        "prompt": "16px",
+        "promptResult": "14px"
       },
       "fontWeight": {
         "regular": 400,
@@ -184,7 +191,8 @@
       "lineHeight": {
         "tight": 1.25,
         "normal": 1.5,
-        "relaxed": 1.7
+        "relaxed": 1.7,
+        "heading": 1.17
       },
       "letterSpacing": {
         "normal": "0",
@@ -198,7 +206,9 @@
       "md": "6px",
       "lg": "10px",
       "xl": "16px",
-      "full": "9999px"
+      "full": "9999px",
+      "row": "8px",
+      "prompt": "12px"
     },
     "shadow": {
       "none": "none",

@@ -183,9 +183,16 @@ impl VaultService {
     /// The content is encoded with the requested encoding and line ending and
     /// written atomically, so a crash cannot leave a half written file behind.
     ///
+    /// A note is always stored with LF line endings, the way Obsidian stores
+    /// it: the style a note had on disk is never written back, so a vault
+    /// looks the same whichever of the two applications touched it last.
+    ///
     /// `complete` tells whether the text is the whole content of the file. A
     /// part of a huge file must never be written back, because that would cut
     /// the rest of the note away.
+    ///
+    /// The line ending the file was written with is returned, so a caller
+    /// shows what is on disk and not what the file had when it was opened.
     pub fn write_file(
         &self,
         relative: &str,
@@ -193,7 +200,7 @@ impl VaultService {
         encoding: Option<&str>,
         line_ending: Option<&str>,
         complete: bool,
-    ) -> Result<()> {
+    ) -> Result<LineEnding> {
         let absolute = self.resolve(relative)?;
         self.refuse_service_path(relative)?;
 
@@ -212,17 +219,27 @@ impl VaultService {
             None => detect_encoding(&absolute),
         };
 
-        let line_ending = match line_ending {
-            Some(label) => LineEnding::from_label(label)
-                .ok_or_else(|| Error::Config(format!("unknown line ending `{label}`")))?,
-            None => detect_line_ending(&absolute),
+        let requested = match line_ending {
+            Some(label) => Some(
+                LineEnding::from_label(label)
+                    .ok_or_else(|| Error::Config(format!("unknown line ending `{label}`")))?,
+            ),
+            None => None,
+        };
+        let line_ending = if is_note(relative) {
+            LineEnding::Lf
+        } else {
+            requested.unwrap_or_else(|| detect_line_ending(&absolute))
         };
 
         let bytes = encoding.encode(&LineEnding::convert(text, line_ending));
-        mcpad_core::fs::atomic_write(&absolute, &bytes)
+        mcpad_core::fs::atomic_write(&absolute, &bytes)?;
+        Ok(line_ending)
     }
 
     /// Converts a file to another encoding or line ending, in place.
+    ///
+    /// A note ends up with LF line endings, whatever it had before.
     pub fn convert_file(
         &self,
         relative: &str,
@@ -239,10 +256,17 @@ impl VaultService {
             None => document.encoding(),
         };
 
-        let target_line_ending = match line_ending {
-            Some(label) => LineEnding::from_label(label)
-                .ok_or_else(|| Error::Config(format!("unknown line ending `{label}`")))?,
-            None => document.line_ending(),
+        let requested = match line_ending {
+            Some(label) => Some(
+                LineEnding::from_label(label)
+                    .ok_or_else(|| Error::Config(format!("unknown line ending `{label}`")))?,
+            ),
+            None => None,
+        };
+        let target_line_ending = if is_note(relative) {
+            LineEnding::Lf
+        } else {
+            requested.unwrap_or_else(|| document.line_ending())
         };
 
         let text = LineEnding::convert(&document.text(), target_line_ending);
@@ -412,6 +436,14 @@ fn kind_of(path: &Path) -> &'static str {
     }
 }
 
+/// Whether a path is a note of the vault.
+///
+/// A note is the kind of file Obsidian writes, and it is stored with LF line
+/// endings in both applications.
+fn is_note(relative: &str) -> bool {
+    kind_of(Path::new(relative)) == "note"
+}
+
 /// Detects the encoding of a file that already exists.
 fn detect_encoding(path: &Path) -> EncodingKind {
     let Ok(bytes) = std::fs::read(path) else {
@@ -495,9 +527,9 @@ mod tests {
     }
 
     #[test]
-    fn writes_a_file_with_crlf_and_a_legacy_encoding() {
+    fn a_note_is_always_written_with_lf() {
         let (_dir, service) = vault_with_notes();
-        service
+        let line_ending = service
             .write_file(
                 "notes/a.md",
                 "один\nдва\n",
@@ -507,14 +539,48 @@ mod tests {
             )
             .unwrap();
 
+        assert_eq!(line_ending, LineEnding::Lf);
+        let document = service.read_file("notes/a.md").unwrap();
+        assert_eq!(document.text, "один\nдва\n");
+        assert_eq!(document.encoding, "Windows-1251");
+        assert_eq!(document.line_ending, "LF");
+    }
+
+    #[test]
+    fn a_note_with_crlf_on_disk_keeps_it_until_it_is_written() {
+        let (dir, service) = vault_with_notes();
+        std::fs::write(dir.path().join("notes/a.md"), "один\r\nдва\r\n").unwrap();
+
         let document = service.read_file("notes/a.md").unwrap();
         assert_eq!(document.text, "один\r\nдва\r\n");
-        assert_eq!(document.encoding, "Windows-1251");
+        assert_eq!(document.line_ending, "CRLF");
+
+        // Reading is never a write: the file is the same as it was.
+        let raw = std::fs::read(dir.path().join("notes/a.md")).unwrap();
+        assert_eq!(raw, "один\r\nдва\r\n".as_bytes());
+    }
+
+    #[test]
+    fn another_file_keeps_the_line_ending_it_is_given() {
+        let (_dir, service) = vault_with_notes();
+        let line_ending = service
+            .write_file(
+                "notes/a.txt",
+                "один\nдва\n",
+                Some("UTF-8"),
+                Some("CRLF"),
+                true,
+            )
+            .unwrap();
+
+        assert_eq!(line_ending, LineEnding::Crlf);
+        let document = service.read_file("notes/a.txt").unwrap();
+        assert_eq!(document.text, "один\r\nдва\r\n");
         assert_eq!(document.line_ending, "CRLF");
     }
 
     #[test]
-    fn converts_a_file_in_place() {
+    fn converts_a_note_and_keeps_lf() {
         let (_dir, service) = vault_with_notes();
         service
             .convert_file("notes/a.md", Some("UTF-16 LE"), Some("CRLF"))
@@ -522,8 +588,30 @@ mod tests {
 
         let document = service.read_file("notes/a.md").unwrap();
         assert_eq!(document.encoding, "UTF-16 LE");
-        assert_eq!(document.line_ending, "CRLF");
+        assert_eq!(document.line_ending, "LF");
         assert!(document.text.contains("первая"));
+    }
+
+    #[test]
+    fn converts_another_file_to_crlf() {
+        let (_dir, service) = vault_with_notes();
+        service
+            .write_file(
+                "notes/a.txt",
+                "один\nдва\n",
+                Some("UTF-8"),
+                Some("LF"),
+                true,
+            )
+            .unwrap();
+        service
+            .convert_file("notes/a.txt", Some("UTF-16 LE"), Some("CRLF"))
+            .unwrap();
+
+        let document = service.read_file("notes/a.txt").unwrap();
+        assert_eq!(document.encoding, "UTF-16 LE");
+        assert_eq!(document.line_ending, "CRLF");
+        assert!(document.text.contains("один"));
     }
 
     #[test]

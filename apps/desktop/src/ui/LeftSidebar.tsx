@@ -1,35 +1,30 @@
 /**
- * The left sidebar.
+ * The body of the left sidebar.
  *
  * It holds the tree of the vault, the search over all notes, the bookmarks and
  * the tags. One mode is shown at a time, so the sidebar always stays narrow.
- * The field of the search stands above the modes: it filters the files of the
- * vault by their name at any moment.
+ * The header above the body and the row of the vault below it belong to the
+ * shell; this component draws the mode the user is looking at.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import type { SearchHit, VaultFile } from "../bridge/types.ts";
-import { buildTree, filterTree } from "../workspace/fileTree.ts";
+import { buildTree } from "../workspace/fileTree.ts";
 import type { TreeEntry } from "../workspace/fileTree.ts";
+import { noteName } from "../workspace/markdown.ts";
 import { Icon } from "./Icon.tsx";
 import type { LeftMode } from "../workspace/types.ts";
 
 export interface LeftSidebarProps {
   /** What the sidebar shows. */
   mode: LeftMode;
-  /** The user picked another mode. */
-  onModeChange: (mode: LeftMode) => void;
   /** Every file of the vault. */
   files: VaultFile[];
   /** The document the user looks at. */
   activePath: string | null;
   /** The user opened a file. */
   onOpen: (path: string) => void;
-  /** The text that filters the files by their name. */
-  filter: string;
-  /** The user typed in the filter. */
-  onFilterChange: (filter: string) => void;
   /** The text of the search. */
   query: string;
   /** The user typed in the search. */
@@ -48,39 +43,18 @@ export interface LeftSidebarProps {
   tags: { tag: string; count: number }[];
   /** The user wants to see the notes of a tag. */
   onTag: (tag: string) => void;
+  /** The folders of the tree that are collapsed. */
+  collapsed: Set<string>;
+  /** The user collapsed a folder or opened it. */
+  onToggleCollapse: (path: string) => void;
 }
 
-/** The icon that stands for the kind of a file. */
-function iconForKind(kind: TreeEntry["kind"]): string {
-  switch (kind) {
-    case "folder":
-      return "folder";
-    case "canvas":
-      return "canvas";
-    case "note":
-      return "note";
-    default:
-      return "file";
-  }
-}
-
-/** The modes of the sidebar with their icons. */
-const MODES: { mode: LeftMode; icon: string; title: string }[] = [
-  { mode: "files", icon: "folder", title: "Файлы" },
-  { mode: "search", icon: "search", title: "Поиск по тексту" },
-  { mode: "bookmarks", icon: "bookmark", title: "Закладки" },
-  { mode: "tags", icon: "tag", title: "Теги" },
-];
-
-/** The left sidebar of the working space. */
+/** The body of the left sidebar. */
 export function LeftSidebar({
   mode,
-  onModeChange,
   files,
   activePath,
   onOpen,
-  filter,
-  onFilterChange,
   query,
   onQueryChange,
   hits,
@@ -90,21 +64,10 @@ export function LeftSidebar({
   onToggleBookmark,
   tags,
   onTag,
+  collapsed,
+  onToggleCollapse,
 }: LeftSidebarProps) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const tree = useMemo(
-    () => filterTree(buildTree(files), filter),
-    [files, filter],
-  );
-
-  const toggle = (path: string) => {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  };
+  const tree = useMemo(() => buildTree(files), [files]);
 
   const renderEntries = (entries: TreeEntry[], depth: number) =>
     entries.map((entry) => {
@@ -115,12 +78,11 @@ export function LeftSidebar({
             <button
               type="button"
               className="app-tree-dir"
-              style={{ paddingLeft: `${depth * 12 + 8}px` }}
-              onClick={() => toggle(entry.path)}
+              style={{ paddingLeft: `${depth * 12 + 4}px` }}
+              onClick={() => onToggleCollapse(entry.path)}
               title={entry.path}
             >
-              <Icon name={isCollapsed ? "chevron-right" : "chevron-left"} />
-              <Icon name="folder" />
+              <Icon name={isCollapsed ? "chevron-right" : "chevron-down"} />
               {entry.name}
             </button>
             {!isCollapsed && <ul className="app-tree-files">{renderEntries(entry.children, depth + 1)}</ul>}
@@ -129,26 +91,27 @@ export function LeftSidebar({
       }
 
       const isBookmark = bookmarks.includes(entry.path);
+      // A note shows no extension, every other file keeps its own.
+      const name = entry.kind === "note" ? noteName(entry.path) : entry.name;
       return (
         <li key={entry.path}>
           <button
             type="button"
             className={`app-tree-file${entry.path === activePath ? " is-active" : ""}`}
-            style={{ paddingLeft: `${depth * 12 + 8}px` }}
+            style={{ paddingLeft: `${depth * 12 + 24}px` }}
             onClick={() => onOpen(entry.path)}
             onAuxClick={(event) => {
               if (event.button === 1) onToggleBookmark(entry.path);
             }}
             title={entry.path}
           >
-            <Icon name={iconForKind(entry.kind)} title={entry.kind} />
-            <span className="app-tree-name">{entry.name}</span>
+            <span className="app-tree-name">{name}</span>
           </button>
           <button
             type="button"
             className={`app-tree-bookmark${isBookmark ? " is-active" : ""}`}
             onClick={() => onToggleBookmark(entry.path)}
-            aria-label={isBookmark ? `Убрать из закладок ${entry.name}` : `В закладки ${entry.name}`}
+            aria-label={isBookmark ? `Убрать из закладок ${name}` : `В закладки ${name}`}
             title={isBookmark ? "Убрать из закладок" : "В закладки"}
           >
             <Icon name="bookmark" />
@@ -158,48 +121,18 @@ export function LeftSidebar({
     });
 
   return (
-    <aside className="app-sidebar app-sidebar-left">
-      <div className="app-sidebar-search app-sidebar-filter">
-        <Icon name="search" />
-        <input
-          type="text"
-          value={filter}
-          placeholder="Поиск файлов"
-          spellCheck={false}
-          onChange={(event) => onFilterChange(event.target.value)}
-        />
-      </div>
-
-      <div className="app-sidebar-modes" role="tablist" aria-label="Панели слева">
-        {MODES.map((entry) => (
-          <button
-            key={entry.mode}
-            type="button"
-            role="tab"
-            aria-selected={mode === entry.mode}
-            className={mode === entry.mode ? "is-active" : ""}
-            onClick={() => onModeChange(entry.mode)}
-            title={entry.title}
-          >
-            <Icon name={entry.icon} title={entry.title} />
-          </button>
-        ))}
-      </div>
-
-      {mode === "files" && (
-        <div className="app-sidebar-body">
-          <ul className="app-tree">{renderEntries(tree, 0)}</ul>
-        </div>
-      )}
+    <div className="app-sidebar-body">
+      {mode === "files" && <ul className="app-tree">{renderEntries(tree, 0)}</ul>}
 
       {mode === "search" && (
-        <div className="app-sidebar-body">
+        <>
           <div className="app-sidebar-search">
             <Icon name="search" />
             <input
               type="text"
               value={query}
               placeholder="Поиск по заметкам"
+              spellCheck={false}
               onChange={(event) => onQueryChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") onSearch();
@@ -225,11 +158,11 @@ export function LeftSidebar({
               </li>
             ))}
           </ul>
-        </div>
+        </>
       )}
 
       {mode === "bookmarks" && (
-        <div className="app-sidebar-body">
+        <>
           {bookmarks.length === 0 && (
             <div className="app-sidebar-note">Закладок пока нет. Средняя кнопка мыши над файлом добавляет заметку сюда.</div>
           )}
@@ -245,11 +178,11 @@ export function LeftSidebar({
               </li>
             ))}
           </ul>
-        </div>
+        </>
       )}
 
       {mode === "tags" && (
-        <div className="app-sidebar-body">
+        <>
           {tags.length === 0 && <div className="app-sidebar-note">Тегов пока нет</div>}
           <ul className="app-hit-list">
             {tags.map((entry) => (
@@ -264,8 +197,8 @@ export function LeftSidebar({
               </li>
             ))}
           </ul>
-        </div>
+        </>
       )}
-    </aside>
+    </div>
   );
 }

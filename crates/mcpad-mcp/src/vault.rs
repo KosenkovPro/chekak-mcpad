@@ -68,6 +68,7 @@ impl Backend for VaultBackend {
     ) -> Result<()> {
         self.service
             .write_file(relative, text, encoding, line_ending, true)
+            .map(|_| ())
     }
 
     fn delete_file(&self, relative: &str) -> Result<()> {

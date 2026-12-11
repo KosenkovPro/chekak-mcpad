@@ -197,6 +197,18 @@ test("a horizontal rule fills its line", () => {
   assert.equal(rule.to, 3);
 });
 
+test("the properties of a note are not Markdown", () => {
+  const text = "---\ntags: one\n# comment\n---\n# Заголовок\n";
+
+  // Neither the `---` of the properties nor a hash among them is syntax.
+  assert.deepEqual(kinds(text), ["heading"]);
+  assert.ok(text.slice(parseMarkdown(text).ranges[0].from).startsWith("Заголовок"));
+});
+
+test("a note that opens with a rule and never closes it keeps its rule", () => {
+  assert.deepEqual(kinds("---\n\nобычный текст"), ["rule"]);
+});
+
 test("a block of code keeps its content apart from its fences", () => {
   const text = "```rust\nlet x = 1;\nlet y = 2;\n```";
   const { blocks, ranges } = parseMarkdown(text);

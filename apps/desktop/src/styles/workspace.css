@@ -5,43 +5,6 @@
  * of the shell: every colour comes from the design tokens of the active theme.
  */
 
-.app-nav,
-.app-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--mcpad-spacing-sm);
-}
-
-.app-nav button,
-.app-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mcpad-spacing-sm);
-  padding: var(--mcpad-spacing-sm);
-  border: 1px solid transparent;
-  border-radius: var(--mcpad-radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-}
-
-.app-nav button:hover:not(:disabled),
-.app-actions button:hover:not(:disabled) {
-  background: var(--mcpad-color-component-tab-hover-bg);
-}
-
-.app-nav button:disabled,
-.app-actions button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.app-actions button.is-active {
-  background: var(--mcpad-color-semantic-surface-selected);
-  border-color: var(--mcpad-border);
-}
-
 /* The two sidebars */
 
 .app-sidebar-left {
@@ -51,24 +14,35 @@
 .app-sidebar-right {
   border-right: none;
   border-left: 1px solid var(--mcpad-color-component-sidebar-border);
-  width: 280px;
 }
 
+/*
+ * The modes of the right sidebar stand in a row as high as the header of the
+ * left one.
+ */
 .app-sidebar-modes {
   display: flex;
-  gap: var(--mcpad-spacing-sm);
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  flex: 0 0 auto;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--mcpad-border);
 }
 
 .app-sidebar-modes button {
   display: inline-flex;
-  padding: var(--mcpad-spacing-sm);
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 39px;
+  padding: 0;
   border: none;
   border-radius: var(--mcpad-radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
+  --mcpad-icon-size: 16px;
 }
 
 .app-sidebar-modes button:hover {
@@ -77,13 +51,6 @@
 
 .app-sidebar-modes button.is-active {
   background: var(--mcpad-color-semantic-surface-selected);
-}
-
-.app-sidebar-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mcpad-spacing-sm);
-  padding: var(--mcpad-spacing-md) 0;
 }
 
 .app-sidebar-note {
@@ -96,21 +63,11 @@
   display: flex;
   align-items: center;
   gap: var(--mcpad-spacing-sm);
-  margin: 0 var(--mcpad-spacing-md);
+  margin: 0;
   padding: var(--mcpad-spacing-sm);
   border: 1px solid var(--mcpad-border);
   border-radius: var(--mcpad-radius-sm);
   background: var(--mcpad-bg-sunken);
-}
-
-/* The field that filters the files stands above the modes of the sidebar */
-.app-sidebar-filter {
-  margin-top: var(--mcpad-spacing-md);
-  margin-bottom: var(--mcpad-spacing-sm);
-}
-
-.app-sidebar-filter input {
-  font-size: var(--mcpad-typography-font-size-sm);
 }
 
 .app-sidebar-search input {
@@ -125,20 +82,17 @@
 
 /* The tree of the vault */
 
-.app-tree-dir,
-.app-tree-file {
-  display: flex;
-  align-items: center;
-  gap: var(--mcpad-spacing-sm);
-  width: 100%;
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
-  border: none;
-  border-radius: var(--mcpad-radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
+.app-tree button.app-tree-dir,
+.app-tree button.app-tree-file {
+  height: 24px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: var(--mcpad-radius-row);
+}
+
+/* The icons of the rows are 16px. */
+.app-tree button {
+  --mcpad-icon-size: 16px;
 }
 
 .app-tree li {
@@ -306,7 +260,11 @@
   border-bottom: 1px solid var(--mcpad-border);
 }
 
-.app-pane.is-active {
+/*
+ * The pane the user works in is marked only when the working space is split:
+ * a single pane fills the editor and needs no frame.
+ */
+.app-editor:has(.app-pane ~ .app-pane) .app-pane.is-active {
   box-shadow: inset 0 0 0 1px var(--mcpad-color-semantic-border-focus);
 }
 
@@ -316,6 +274,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mcpad-spacing-sm);
+}
+
+/* The text of a tab stands two pixels above the middle of its button. */
+.app-tab button.app-tab-label {
+  padding-bottom: 4px;
 }
 
 .app-tab-dot {
@@ -330,8 +293,8 @@
 }
 
 .app-tab .app-tab-pin {
-  padding-left: 0;
-  padding-right: var(--mcpad-spacing-sm);
+  width: 24px;
+  padding: 0;
   opacity: 0;
 }
 
@@ -352,42 +315,72 @@
   box-shadow: inset 0 -2px 0 var(--mcpad-accent);
 }
 
+/* The icons of the tabs are 16px. */
+.app-tab button {
+  --mcpad-icon-size: 16px;
+}
+
+/* The cross of the close button: 8.5px of ink, a stroke of 1.5px. */
+.app-tab .app-tab-close {
+  --mcpad-icon-size: 14px;
+  --mcpad-icon-stroke-width: 2.571;
+}
+
 .app-tab-new {
   display: inline-flex;
-  padding: var(--mcpad-spacing-sm);
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  /* The plus stands 19px from the edge of the last tab, 2px above its middle. */
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 0 2px 7px;
+  padding: 0;
   border: none;
   border-radius: var(--mcpad-radius-sm);
   background: transparent;
-  color: var(--mcpad-fg-muted);
+  color: var(--mcpad-color-component-tab-new-text);
   cursor: pointer;
+  /* The plus of the new note: 10.8px of ink, a stroke of 1.5px. */
+  --mcpad-icon-size: 16px;
+  --mcpad-icon-stroke-width: 2.25;
 }
 
 .app-tab-new:hover {
   background: var(--mcpad-color-semantic-surface-hover);
 }
 
-/* The quick switcher and the command palette */
-
+/*
+ * The quick switcher and the command palette.
+ *
+ * The darkening starts under the title bar: the buttons of the window have to
+ * stay in reach while a palette is open.
+ */
 .app-modal {
   position: fixed;
-  inset: 0;
+  top: 40px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 12vh;
+  /* The palette stands 15% of the height of the window from its top. */
+  padding-top: calc(15vh - 40px);
   background: var(--mcpad-color-component-modal-overlay);
   z-index: 40;
 }
 
 .app-quick {
-  width: min(620px, 90vw);
+  width: min(700px, 90vw);
   max-height: 70vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--mcpad-color-component-modal-bg);
   border: 1px solid var(--mcpad-color-component-modal-border);
-  border-radius: var(--mcpad-radius-md);
+  border-radius: var(--mcpad-radius-prompt);
   box-shadow: var(--mcpad-shadow-lg);
 }
 
@@ -395,8 +388,11 @@
   display: flex;
   align-items: center;
   gap: var(--mcpad-spacing-sm);
-  padding: var(--mcpad-spacing-md);
-  border-bottom: 1px solid var(--mcpad-border);
+  /* The field keeps its height, a long list scrolls under it. */
+  flex: 0 0 auto;
+  height: 48px;
+  padding: 0 21px 0 24px;
+  border-bottom: 1px solid var(--mcpad-color-semantic-surface-raised);
 }
 
 .app-quick-input input {
@@ -406,17 +402,37 @@
   background: transparent;
   color: var(--mcpad-fg);
   font: inherit;
+  font-size: var(--mcpad-typography-font-size-prompt);
   outline: none;
+}
+
+/* The button that empties the field: a filled circle with a dark cross. */
+.app-quick-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mcpad-radius-full);
+  background: var(--mcpad-fg-secondary);
+  color: var(--mcpad-bg);
+  cursor: pointer;
+  /* The cross: 8px of ink, a stroke of 1.5px. */
+  --mcpad-icon-size: 13px;
+  --mcpad-icon-stroke-width: 2.77;
 }
 
 .app-quick-list {
   list-style: none;
   margin: 0;
-  padding: var(--mcpad-spacing-sm);
+  padding: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .app-quick-list button {
@@ -424,13 +440,15 @@
   align-items: center;
   gap: var(--mcpad-spacing-sm);
   width: 100%;
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  height: 32px;
+  padding: 0 var(--mcpad-spacing-md);
   border: none;
   border-radius: var(--mcpad-radius-sm);
   background: transparent;
   color: inherit;
   cursor: pointer;
   font: inherit;
+  font-size: var(--mcpad-typography-font-size-prompt-result);
   text-align: left;
 }
 
@@ -451,6 +469,10 @@
 }
 
 .app-quick-empty {
-  padding: var(--mcpad-spacing-md);
-  color: var(--mcpad-fg-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 65px;
+  color: var(--mcpad-fg-secondary);
+  font-size: var(--mcpad-typography-font-size-prompt-result);
 }

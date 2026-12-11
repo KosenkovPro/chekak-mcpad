@@ -3,7 +3,7 @@
  *
  * The tree is built out of the flat list of the files of the vault, therefore
  * the sidebar only has to draw it. The module knows nothing about the screen,
- * so the tree and the filter can be checked by the tests.
+ * so the tree can be checked by the tests.
  */
 
 import type { VaultFile } from "../bridge/types.ts";
@@ -61,27 +61,16 @@ export function buildTree(files: VaultFile[]): TreeEntry[] {
 }
 
 /**
- * Keeps only the entries whose name holds the query.
+ * The paths of every folder of the tree, at any depth.
  *
- * A folder stays when its own name holds the query or when it holds a file
- * that does, therefore the way to the file is never lost.
+ * The sidebar collapses a folder by its path, so the list is what the shell
+ * needs to collapse the whole tree at once.
  */
-export function filterTree(entries: TreeEntry[], query: string): TreeEntry[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return entries;
-
-  const result: TreeEntry[] = [];
+export function folderPaths(entries: TreeEntry[]): string[] {
+  const paths: string[] = [];
   for (const entry of entries) {
-    if (entry.kind === "folder") {
-      const children = filterTree(entry.children, needle);
-      if (children.length > 0) {
-        result.push({ ...entry, children });
-      } else if (entry.name.toLowerCase().includes(needle)) {
-        result.push({ ...entry, children: entry.children });
-      }
-    } else if (entry.name.toLowerCase().includes(needle)) {
-      result.push(entry);
-    }
+    if (entry.kind !== "folder") continue;
+    paths.push(entry.path, ...folderPaths(entry.children));
   }
-  return result;
+  return paths;
 }

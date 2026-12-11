@@ -1,0 +1,108 @@
+/*
+ * The block above the text of a note: its name and its properties.
+ *
+ * The column of the block stands half a gutter to the left of the column of
+ * the text: the text is centred together with the gutter, the block in the
+ * whole editor. Every colour, radius and size comes from the design tokens of
+ * the active theme; the distances are the measured ones.
+ */
+
+.cm-note-title,
+.cm-note-properties {
+  /* The column is as wide as the column of the text and stands half a gutter to its left. */
+  margin-left: calc(-1 * var(--mcpad-note-header-shift, 0px));
+  margin-right: var(--mcpad-note-header-shift, 0px);
+  /* The left part of the column stands over the gutter, and the gutter of
+     CodeMirror paints above the text (z-index 200): the block has to stay
+     above it, or the gutter hides the beginning of every line of the block. */
+  position: relative;
+  z-index: 201;
+  font-family: var(--mcpad-typography-font-family-sans);
+  white-space: normal;
+}
+
+/* The name of the note: the size of a heading of the first level. */
+.cm-note-title {
+  /* The row starts 31.4px below the top of the editor, the text has 8px above it. */
+  padding-top: 23.4px;
+  font-size: var(--mcpad-editor-font-size-xxl, var(--mcpad-typography-font-size-editor-h1));
+  font-weight: var(--mcpad-typography-font-weight-bold);
+  line-height: var(--mcpad-typography-line-height-heading);
+  color: var(--mcpad-color-semantic-text-primary);
+}
+
+/* The block of the properties: 22px below the name, 32px above the text. */
+.cm-note-properties {
+  padding-top: 22px;
+  padding-bottom: 32px;
+  font-size: var(
+    --mcpad-editor-font-size-property-value,
+    var(--mcpad-typography-font-size-editor-property-value)
+  );
+  line-height: var(--mcpad-typography-line-height-normal);
+  color: var(--mcpad-color-semantic-text-secondary);
+}
+
+/* The heading of the block: a row of 24px. */
+.cm-note-properties-title {
+  font-size: var(
+    --mcpad-editor-font-size-property-title,
+    var(--mcpad-typography-font-size-editor-property-title)
+  );
+  font-weight: var(--mcpad-typography-font-weight-semibold);
+  color: var(--mcpad-color-semantic-text-primary);
+}
+
+/* A row of 24px, 13px below the row before it. */
+.cm-note-property {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 13px;
+}
+
+/*
+ * The icon: 14.6px of ink, 16px with its antialiased edge, and the ink starts
+ * at the edge of the column. The key starts 24px from the edge of the column,
+ * 9px after the ink of the icon. The artwork of the set fills 19.5 of the 24
+ * units of its frame, so a frame of 18px gives the 16px of the measured icon.
+ */
+.cm-note-property-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-left: -1px;
+  margin-right: 7px;
+  stroke-width: var(--mcpad-icon-stroke-width, var(--mcpad-icon-stroke-width-normal));
+}
+
+/* The values start 149px from the edge of the column. */
+.cm-note-property-key {
+  flex: none;
+  min-width: 125px;
+}
+
+.cm-note-property-values {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cm-note-property-value {
+  color: var(--mcpad-color-semantic-text-primary);
+}
+
+/* A chip of 21px with 8.5px on both sides. */
+.cm-note-property-value.is-chip {
+  padding: 0 8.5px;
+  border-radius: var(--mcpad-radius-row);
+  background: var(--mcpad-color-semantic-accent-subtle);
+  color: var(--mcpad-color-semantic-text-link);
+}
+
+/* A tag that cannot exist: no chip, crossed out. */
+.cm-note-property-value.is-invalid {
+  color: var(--mcpad-color-semantic-status-danger);
+  text-decoration: line-through;
+}

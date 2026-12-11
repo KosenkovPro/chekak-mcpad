@@ -11,16 +11,22 @@ import type {
 } from "./bridge/index.ts";
 import { Editor } from "./editor/Editor.tsx";
 import type { CursorPosition, EditorHandle } from "./editor/Editor.tsx";
+import type { EditorMode } from "./editor/livePreview.ts";
 import { readZoom, saveZoom } from "./editor/zoom.ts";
-import { Icon } from "./ui/Icon.tsx";
+import { Breadcrumbs } from "./ui/Breadcrumbs.tsx";
 import { CommandPalette } from "./ui/CommandPalette.tsx";
 import { GraphView } from "./ui/GraphView.tsx";
 import { LeftSidebar } from "./ui/LeftSidebar.tsx";
+import type { MenuItem } from "./ui/Menu.tsx";
 import { McpPanel } from "./ui/McpPanel.tsx";
 import { PaneTree } from "./ui/PaneTree.tsx";
 import { QuickSwitcher } from "./ui/QuickSwitcher.tsx";
+import { Ribbon } from "./ui/Ribbon.tsx";
 import { RightSidebar } from "./ui/RightSidebar.tsx";
+import { SidebarHeader } from "./ui/SidebarHeader.tsx";
 import { TabBar } from "./ui/TabBar.tsx";
+import { TitleBar } from "./ui/TitleBar.tsx";
+import { VaultRow } from "./ui/VaultRow.tsx";
 import { applyTheme } from "./theme/apply.ts";
 import {
   GRAPH_TAB,
@@ -30,6 +36,7 @@ import {
   isGraphTab,
   localGraphPath,
 } from "./workspace/graphTabs.ts";
+import { buildTree, folderPaths } from "./workspace/fileTree.ts";
 import {
   closePane,
   createWorkspace,
@@ -71,6 +78,17 @@ const ENCODINGS = [
 ];
 
 const LINE_ENDINGS = ["LF", "CRLF"];
+
+/** The commands the menu of the note offers, in the order they stand in. */
+const CRUMB_COMMANDS = [
+  "save",
+  "new-note",
+  "split-right",
+  "split-down",
+  "close-pane",
+  "graph",
+  "local-graph",
+];
 
 /**
  * The key of the bookmarks and the layout of the working space.
@@ -122,6 +140,11 @@ function kindOf(path: string): VaultFile["kind"] {
   return "other";
 }
 
+/** The name of a tab: a note shows no extension, every other file keeps its own. */
+function tabName(path: string, kind: VaultFile["kind"]): string {
+  return kind === "note" ? noteName(path) : (path.split("/").pop() ?? path);
+}
+
 /** The application shell of MCPad. */
 export function App() {
   // The vault and its files.
@@ -154,8 +177,14 @@ export function App() {
   const [backlinks, setBacklinks] = useState<HitsByFile>([]);
   const [mentions, setMentions] = useState<HitsByFile>([]);
 
-  // The field that filters the files of the tree by their name.
-  const [fileFilter, setFileFilter] = useState("");
+  // The folders of the tree of the left sidebar that are collapsed.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  // The path of the vault is edited in the row at the bottom of the sidebar.
+  const [vaultEditing, setVaultEditing] = useState(false);
+
+  // The mode of the editor the user looks at.
+  const [editorMode, setEditorMode] = useState<EditorMode>("preview");
 
   // The size of the letters of the editor.
   const [zoom, setZoom] = useState<number>(() => readZoom());
@@ -214,6 +243,27 @@ export function App() {
     saveZoom(value);
   }, []);
 
+  /**
+   * Brings a note to LF line endings, the way Obsidian does.
+   *
+   * Obsidian stores every note with LF and rewrites a note that arrives with
+   * CRLF as soon as it is opened, so a vault looks the same whichever of the
+   * two applications touched a note last. The words of the note are not
+   * changed here, only the line endings on disk.
+   */
+  const withNoteLineEndings = useCallback(async (path: string, document: OpenDocument) => {
+    if (kindOf(path) !== "note" || document.large || document.lineEnding === "LF") {
+      return document;
+    }
+    try {
+      const lineEnding = await bridge.writeFile(path, document.text, document.encoding, "LF", true);
+      return { ...document, lineEnding };
+    } catch (error) {
+      setStatus(`Не удалось привести строки к LF: ${(error as Error).message}`);
+      return document;
+    }
+  }, []);
+
   // Startup: theme, files, the session of the previous run and the layout.
   useEffect(() => {
     void (async () => {
@@ -244,7 +294,7 @@ export function App() {
 
         for (const tab of session.tabs) {
           try {
-            const document = await bridge.readFile(tab.path);
+            const document = await withNoteLineEndings(tab.path, await bridge.readFile(tab.path));
             const draft = await bridge.loadDraft(tab.path);
             setDocuments((current) => ({
               ...current,
@@ -259,12 +309,15 @@ export function App() {
         }
 
         const saved = loadLayout(initial ?? vaultPath);
-        const restoredTabs: Tab[] = session.tabs.map((tab) => ({
-          id: tab.path,
-          name: tab.path.split("/").pop() ?? tab.path,
-          kind: kindOf(tab.path),
-          pinned: tab.pinned ?? false,
-        }));
+        const restoredTabs: Tab[] = session.tabs.map((tab) => {
+          const kind = kindOf(tab.path);
+          return {
+            id: tab.path,
+            name: tabName(tab.path, kind),
+            kind,
+            pinned: tab.pinned ?? false,
+          };
+        });
 
         setTabs(restoredTabs);
 
@@ -293,7 +346,10 @@ export function App() {
         // The document of the command line takes the place of the active tab.
         if (initialFile) {
           try {
-            const document = await bridge.readFile(initialFile);
+            const document = await withNoteLineEndings(
+              initialFile,
+              await bridge.readFile(initialFile),
+            );
             const draft = await bridge.loadDraft(initialFile);
             setDocuments((current) => ({
               ...current,
@@ -309,7 +365,7 @@ export function App() {
                     ...current,
                     {
                       id: initialFile,
-                      name: initialFile.split("/").pop() ?? initialFile,
+                      name: tabName(initialFile, kindOf(initialFile)),
                       kind: kindOf(initialFile),
                       pinned: false,
                     },
@@ -472,19 +528,20 @@ export function App() {
   const openFile = useCallback(
     async (path: string, paneId?: string) => {
       try {
-        const document = await bridge.readFile(path);
+        const document = await withNoteLineEndings(path, await bridge.readFile(path));
         setDocuments((current) => ({ ...current, [path]: document }));
         setFocusFile(path);
 
         setTabs((current) => {
           if (current.some((tab) => tab.id === path)) return current;
           const file = files.find((item) => item.path === path);
+          const kind = file?.kind ?? kindOf(path);
           return [
             ...current,
             {
               id: path,
-              name: path.split("/").pop() ?? path,
-              kind: file?.kind ?? kindOf(path),
+              name: tabName(path, kind),
+              kind,
               pinned: false,
             },
           ];
@@ -497,7 +554,7 @@ export function App() {
         setStatus(`Не удалось открыть: ${(error as Error).message}`);
       }
     },
-    [activePaneId, files, show],
+    [activePaneId, files, show, withNoteLineEndings],
   );
 
   /**
@@ -653,7 +710,6 @@ export function App() {
     setQuery(text);
     setLeftMode("search");
     setLeftOpen(true);
-
     setSearching(true);
     try {
       const found = await bridge.search(text, { maxResults: 200 });
@@ -671,7 +727,7 @@ export function App() {
     async (path: string, text: string) => {
       const document = documents[path];
       try {
-        await bridge.writeFile(
+        const lineEnding = await bridge.writeFile(
           path,
           text,
           document?.encoding,
@@ -680,6 +736,12 @@ export function App() {
         );
         await bridge.discardDraft(path);
         setDirty((current) => ({ ...current, [path]: false }));
+        // A note is stored with LF whatever it had on disk, so the document
+        // follows what was written and not what the file had when it was
+        // opened.
+        setDocuments((current) =>
+          current[path] ? { ...current, [path]: { ...current[path], lineEnding } } : current,
+        );
         setStatus(`Сохранено: ${path}`);
       } catch (error) {
         setStatus(`Не удалось сохранить: ${(error as Error).message}`);
@@ -758,16 +820,41 @@ export function App() {
     [],
   );
 
-  const openVault = useCallback(async () => {
-    if (!vaultPath) return;
-    try {
-      await bridge.openVault(vaultPath);
-      await refreshFiles();
-      setStatus(`Vault открыт: ${vaultPath}`);
-    } catch (error) {
-      setStatus(`Не удалось открыть Vault: ${(error as Error).message}`);
-    }
-  }, [vaultPath, refreshFiles]);
+  const openVault = useCallback(
+    async (path: string) => {
+      try {
+        await bridge.openVault(path);
+        setVaultPath(path);
+        setVaultEditing(false);
+        await refreshFiles();
+        setStatus(`Vault открыт: ${path}`);
+      } catch (error) {
+        setStatus(`Не удалось открыть Vault: ${(error as Error).message}`);
+      }
+    },
+    [refreshFiles],
+  );
+
+  /** Shows a mode of the left sidebar, opening the sidebar when it is hidden. */
+  const showLeftMode = useCallback((mode: LeftMode) => {
+    setLeftMode(mode);
+    setLeftOpen(true);
+  }, []);
+
+  /** Collapses a folder of the tree or opens it again. */
+  const toggleCollapse = useCallback((path: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
+  /** Collapses every folder of the tree. */
+  const collapseAll = useCallback(() => {
+    setCollapsed(new Set(folderPaths(buildTree(files))));
+  }, [files]);
 
   /** Goes one step back in the history of the navigation. */
   const goBack = useCallback(() => {
@@ -847,6 +934,9 @@ export function App() {
       } else if (ctrl && key === "b") {
         event.preventDefault();
         setLeftOpen((current) => !current);
+      } else if (ctrl && key === "f") {
+        event.preventDefault();
+        editors.current[activePaneId]?.openSearch();
       } else if (ctrl && key === "j") {
         event.preventDefault();
         setRightOpen((current) => !current);
@@ -873,7 +963,7 @@ export function App() {
 
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [goBack, goForward, openGraph, saveActive, splitActive, toggleEditorMode]);
+  }, [activePaneId, goBack, goForward, openGraph, saveActive, splitActive, toggleEditorMode]);
 
   /** The actions of the command palette. */
   const commands = useMemo<Command[]>(() => {
@@ -885,10 +975,7 @@ export function App() {
         id: "search",
         title: "Поиск по заметкам",
         group: "Файл",
-        run: () => {
-          setLeftMode("search");
-          setLeftOpen(true);
-        },
+        run: () => showLeftMode("search"),
       },
       { id: "split-right", title: "Разделить панель вправо", group: "Вид", run: () => splitActive("columns") },
       { id: "split-down", title: "Разделить панель вниз", group: "Вид", run: () => splitActive("rows") },
@@ -952,10 +1039,20 @@ export function App() {
     openGraph,
     saveActive,
     selectTheme,
+    showLeftMode,
     splitActive,
     themeNames,
     toggleEditorMode,
   ]);
+
+  /** The actions the menu of the note offers. */
+  const crumbMenu = useMemo<MenuItem[]>(
+    () =>
+      commands
+        .filter((command) => CRUMB_COMMANDS.includes(command.id))
+        .map((command) => ({ id: command.id, title: command.title, run: command.run })),
+    [commands],
+  );
 
   /** Shows the document of a pane. */
   const renderLeaf = useCallback(
@@ -997,9 +1094,12 @@ export function App() {
               editors.current[pane.id] = handle;
             }}
             value={document.text}
+            documentKey={document.path}
+            title={tabName(document.path, kindOf(document.path))}
             readOnly={document.large}
             onChange={(text) => change(document.path, text)}
             onCursor={pane.id === activePaneId ? setCursor : undefined}
+            onModeChange={pane.id === activePaneId ? setEditorMode : undefined}
             onRequestGotoLine={() => gotoInput.current?.focus()}
             zoom={zoom}
             onZoomChange={changeZoom}
@@ -1015,144 +1115,95 @@ export function App() {
     [tabs],
   );
 
+  /** The document the breadcrumbs name. */
+  const activeTab = tabs.find((tab) => tab.id === activeTabId);
+
   return (
-    <div className="app">
-      <header className="app-toolbar">
-        <span className="app-brand">MCPad</span>
-        <div className="app-vault">
-          <input
-            type="text"
-            value={vaultPath}
-            placeholder="C:\путь\к\vault"
-            onChange={(event) => setVaultPath(event.target.value)}
-          />
-          <button type="button" onClick={() => void openVault()}>
-            Открыть Vault
-          </button>
-        </div>
-
-        <div className="app-nav">
-          <button type="button" onClick={goBack} disabled={historyIndex <= 0} title="Назад (Alt+←)">
-            <Icon name="back" />
-          </button>
-          <button
-            type="button"
-            onClick={goForward}
-            disabled={historyIndex < 0 || historyIndex >= history.length - 1}
-            title="Вперёд (Alt+→)"
-          >
-            <Icon name="forward" />
-          </button>
-          <button type="button" onClick={() => setQuickOpen(true)} title="Быстрый переход (Ctrl+O)">
-            <Icon name="search" />
-          </button>
-          <button type="button" onClick={() => setPaletteOpen(true)} title="Команды (Ctrl+P)">
-            <Icon name="settings" />
-          </button>
-        </div>
-
-        <div className="app-actions">
-          <button
-            type="button"
-            className={leftOpen ? "is-active" : ""}
-            onClick={() => setLeftOpen((current) => !current)}
-            title="Панель слева (Ctrl+B)"
-          >
-            <Icon name="folder" />
-          </button>
-          <button
-            type="button"
-            className={rightOpen ? "is-active" : ""}
-            onClick={() => setRightOpen((current) => !current)}
-            title="Панель справа (Ctrl+J)"
-          >
-            <Icon name="outline" />
-          </button>
-          <button type="button" onClick={() => splitActive("columns")} title="Разделить вправо (Ctrl+\)">
-            <Icon name="split-columns" />
-          </button>
-          <button type="button" onClick={() => splitActive("rows")} title="Разделить вниз (Ctrl+Shift+\)">
-            <Icon name="split-rows" />
-          </button>
-          <button
-            type="button"
-            onClick={() => openGraph("global")}
-            title="Граф связей (Ctrl+Shift+G)"
-          >
-            <Icon name="graph" />
-          </button>
-          <button
-            type="button"
-            onClick={() => editors.current[activePaneId]?.openSearch()}
-            disabled={!activeTabId}
-            title="Поиск (Ctrl+F)"
-          >
-            <Icon name="search" />
-          </button>
-          <button
-            type="button"
-            className={mcpOpen ? "is-active" : ""}
-            onClick={() => setMcpOpen((current) => !current)}
-            title="MCP-сервер"
-          >
-            <Icon name="robot" />
-            MCP
-            {mcpWrites.length > 0 && (
-              <span className="app-mcp-badge">{mcpWrites.length}</span>
-            )}
-          </button>
-        </div>
-
-        <div className="app-theme">
-          {themeNames.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={name === themeName ? "is-active" : ""}
-              onClick={() => void selectTheme(name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className={`app${bridge.kind === "browser" ? " is-browser" : ""}`}>
+      <TitleBar
+        leftOpen={leftOpen}
+        onToggleLeft={() => setLeftOpen((current) => !current)}
+        vaultEditing={vaultEditing}
+        onToggleVault={() => setVaultEditing((current) => !current)}
+        searchActive={leftOpen && leftMode === "search"}
+        onSearch={() => showLeftMode("search")}
+        bookmarksActive={leftOpen && leftMode === "bookmarks"}
+        onBookmarks={() => showLeftMode("bookmarks")}
+        rightOpen={rightOpen}
+        onToggleRight={() => setRightOpen((current) => !current)}
+      >
+        <TabBar
+          tabs={ordered}
+          activeId={activeTabId}
+          dirty={dirty}
+          onSelect={(id) => show(id, activePaneId)}
+          onClose={closeFile}
+          onTogglePin={togglePin}
+          onMove={moveTab}
+          onNew={() => void newNote()}
+        />
+      </TitleBar>
 
       <div className="app-body">
+        <Ribbon
+          onQuickOpen={() => setQuickOpen(true)}
+          onGraph={() => openGraph("global")}
+          onMcp={() => setMcpOpen((current) => !current)}
+          onSplitColumns={() => splitActive("columns")}
+          onSplitRows={() => splitActive("rows")}
+        />
+
         {leftOpen && (
-          <LeftSidebar
-            mode={leftMode}
-            onModeChange={setLeftMode}
-            files={files}
-            activePath={activeTabId}
-            onOpen={(path) => void openFile(path)}
-            filter={fileFilter}
-            onFilterChange={setFileFilter}
-            query={query}
-            onQueryChange={setQuery}
-            hits={hits}
-            searching={searching}
-            onSearch={() => void runSearch()}
-            bookmarks={bookmarks}
-            onToggleBookmark={toggleBookmark}
-            tags={tags}
-            onTag={(tag) => {
-              setQuery(`#${tag}`);
-              setLeftMode("search");
-              void runSearch();
-            }}
-          />
+          <aside className="app-sidebar app-sidebar-left">
+            <SidebarHeader
+              mode={leftMode}
+              onNew={() => void newNote()}
+              onFiles={() => setLeftMode("files")}
+              onTags={() => setLeftMode("tags")}
+              onCollapseAll={collapseAll}
+              onHide={() => setLeftOpen(false)}
+            />
+            <LeftSidebar
+              mode={leftMode}
+              files={files}
+              activePath={activeTabId}
+              onOpen={(path) => void openFile(path)}
+              query={query}
+              onQueryChange={setQuery}
+              hits={hits}
+              searching={searching}
+              onSearch={() => void runSearch()}
+              bookmarks={bookmarks}
+              onToggleBookmark={toggleBookmark}
+              tags={tags}
+              onTag={(tag) => void searchTag(tag)}
+              collapsed={collapsed}
+              onToggleCollapse={toggleCollapse}
+            />
+            <VaultRow
+              vaultPath={vaultPath}
+              editing={vaultEditing}
+              onToggleEditing={() => setVaultEditing((current) => !current)}
+              onOpenVault={(path) => void openVault(path)}
+              mcp={{ enabled: mcpStatus.enabled, pending: mcpWrites.length }}
+              onMcp={() => setMcpOpen((current) => !current)}
+              themes={themeNames.map((name) => ({ name, active: name === themeName }))}
+              onTheme={(name) => void selectTheme(name)}
+            />
+          </aside>
         )}
 
         <main className="app-main">
-          <TabBar
-            tabs={ordered}
-            activeId={activeTabId}
-            dirty={dirty}
-            onSelect={(id) => show(id, activePaneId)}
-            onClose={closeFile}
-            onTogglePin={togglePin}
-            onMove={moveTab}
-            onNew={() => void newNote()}
+          <Breadcrumbs
+            title={activeTab?.name ?? ""}
+            canGoBack={historyIndex > 0}
+            canGoForward={historyIndex >= 0 && historyIndex < history.length - 1}
+            onBack={goBack}
+            onForward={goForward}
+            sourceMode={editorMode === "source"}
+            onToggleMode={toggleEditorMode}
+            menu={crumbMenu}
+            onOpenPalette={() => setPaletteOpen(true)}
           />
 
           <section className="app-editor">
@@ -1163,6 +1214,62 @@ export function App() {
               onFocus={setActivePaneId}
             />
           </section>
+
+          <footer className="app-statusbar">
+            <span className="app-status-text">{status}</span>
+            <span className="app-status-right">
+              {active && (
+                <>
+                  <label className="app-goto">
+                    Строка
+                    <input
+                      ref={gotoInput}
+                      type="number"
+                      min={1}
+                      value={gotoLine}
+                      placeholder={String(cursor.line)}
+                      onChange={(event) => setGotoLine(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          jumpToLine();
+                        }
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Кодировка
+                    <select
+                      value={active.encoding}
+                      onChange={(event) => void convert(active.path, event.target.value)}
+                    >
+                      {ENCODINGS.map((label) => (
+                        <option key={label} value={label}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {/* A note is always stored with LF, so there is nothing to choose. */}
+                  {kindOf(active.path) !== "note" && (
+                    <label>
+                      Строки
+                      <select
+                        value={active.lineEnding}
+                        onChange={(event) => void convert(active.path, undefined, event.target.value)}
+                      >
+                        {LINE_ENDINGS.map((label) => (
+                          <option key={label} value={label}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </>
+              )}
+            </span>
+          </footer>
         </main>
 
         {rightOpen && (
@@ -1207,59 +1314,6 @@ export function App() {
           onClose={() => setMcpOpen(false)}
         />
       )}
-
-      <footer className="app-statusbar">
-        <span>{status}</span>
-        <span className="app-status-right">
-          {active && (
-            <>
-              <label className="app-goto">
-                Строка
-                <input
-                  ref={gotoInput}
-                  type="number"
-                  min={1}
-                  value={gotoLine}
-                  placeholder={String(cursor.line)}
-                  onChange={(event) => setGotoLine(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      jumpToLine();
-                    }
-                  }}
-                />
-              </label>
-              <label>
-                Кодировка
-                <select
-                  value={active.encoding}
-                  onChange={(event) => void convert(active.path, event.target.value)}
-                >
-                  {ENCODINGS.map((label) => (
-                    <option key={label} value={label}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Строки
-                <select
-                  value={active.lineEnding}
-                  onChange={(event) => void convert(active.path, undefined, event.target.value)}
-                >
-                  {LINE_ENDINGS.map((label) => (
-                    <option key={label} value={label}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-        </span>
-      </footer>
     </div>
   );
 }

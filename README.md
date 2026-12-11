@@ -13,9 +13,9 @@ before every change.
 
 | Part | State |
 | --- | --- |
-| `crates/mcpad-core` | vault layout, paths, config, `.mcpadignore`, atomic writes, theme model — 38 tests |
+| `crates/mcpad-core` | vault layout, paths, config, `.mcpadignore`, atomic writes, theme model — 43 tests |
 | `crates/mcpad-text` | encodings, line endings, rope buffer, lazy access to huge files — 28 tests |
-| `crates/mcpad-app` | service layer shared by the shell, the CLI and the MCP server, full text search — 28 tests |
+| `crates/mcpad-app` | service layer shared by the shell, the CLI and the MCP server, full text search — 31 tests |
 | `crates/mcpad-mcp` | the MCP server: protocol, tools, stdio and HTTP transports, the confirmation gate — 70 tests |
 | `theme/` | JSON schema, generator, three built-in themes, validator (schema + parity + contrast) |
 | `apps/desktop` | Tauri v2 shell, Vite + React + CodeMirror 6, theme engine, icon registry, search panel, MCP panel — 34 tests |

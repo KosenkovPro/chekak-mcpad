@@ -123,14 +123,19 @@ export interface Bridge {
   readFile(path: string): Promise<OpenDocument>;
   /** Reads a file of the open vault completely, no matter how big it is. */
   readFileFull(path: string): Promise<OpenDocument>;
-  /** Writes a file of the open vault, atomically. */
+  /**
+   * Writes a file of the open vault, atomically.
+   *
+   * The line ending the file was written with is returned: a note is always
+   * stored with `LF`, whatever it had on disk.
+   */
   writeFile(
     path: string,
     text: string,
     encoding?: string,
     lineEnding?: string,
     complete?: boolean,
-  ): Promise<void>;
+  ): Promise<string>;
   /** Converts a file to another encoding or line ending, in place. */
   convertFile(path: string, encoding?: string, lineEnding?: string): Promise<void>;
   /** Searches the text of every file of the open vault. */
@@ -159,6 +164,16 @@ export interface Bridge {
   onMcpPending(handler: (request: PendingWrite) => void): () => void;
   /** Watches for the changes that were answered. */
   onMcpSettled(handler: (id: string) => void): () => void;
+  /** Starts dragging the window by the empty part of its title bar. */
+  windowStartDragging(): Promise<void>;
+  /** Minimizes the window. */
+  windowMinimize(): Promise<void>;
+  /** Maximizes the window, or brings it back to the size it had before. */
+  windowToggleMaximize(): Promise<void>;
+  /** Closes the window the way the button of the system does. */
+  windowClose(): Promise<void>;
+  /** Tells whether the window fills the screen. */
+  windowIsMaximized(): Promise<boolean>;
 }
 
 /** Decides which implementation to use. */

@@ -19,8 +19,27 @@ export const MAX_ZOOM = 2.5;
 /** One step of the zoom. */
 export const ZOOM_STEP = 0.1;
 
-/** The steps of the size of the letters in the themes. */
-const STEPS = ["xs", "sm", "md", "lg", "xl", "xxl"] as const;
+/**
+ * The steps of the size of the letters of the editor and the tokens they read.
+ *
+ * The text of a note has sizes of its own, so the steps of the interface
+ * (`md` is 13px) do not decide how large a paragraph is.
+ */
+const STEPS = {
+  xs: "xs",
+  sm: "sm",
+  md: "editor",
+  lg: "editorH3",
+  xl: "editorH2",
+  xxl: "editorH1",
+  "property-title": "editorPropertyTitle",
+  "property-value": "editorPropertyValue",
+} as const;
+
+/** `editorH1` becomes `editor-h1`, the way the theme engine names a variable. */
+function toKebab(value: string): string {
+  return value.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+}
 
 /** Where the zoom of the editor is kept. */
 const STORAGE_KEY = "mcpad.zoom";
@@ -74,8 +93,10 @@ export function editorFontSizes(zoom: number): Record<string, string> {
   if (typeof window === "undefined" || typeof document === "undefined") return sizes;
 
   const root = getComputedStyle(document.documentElement);
-  for (const step of STEPS) {
-    const raw = root.getPropertyValue(`--mcpad-typography-font-size-${step}`).trim();
+  for (const [step, token] of Object.entries(STEPS)) {
+    const raw = root
+      .getPropertyValue(`--mcpad-typography-font-size-${toKebab(token)}`)
+      .trim();
     const value = Number.parseFloat(raw);
     if (Number.isFinite(value) && value > 0) {
       sizes[step] = `${Math.round(value * zoom * 100) / 100}px`;

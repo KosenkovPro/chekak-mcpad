@@ -13,8 +13,8 @@
  */
 
 import { EditorState } from "@codemirror/state";
-import type { Extension, Range } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
+import type { Extension, Range, RangeSet } from "@codemirror/state";
+import { BlockWrapper, Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 
 import { parseMarkdown } from "./markdownRanges.ts";
@@ -72,7 +72,18 @@ class CheckboxWidget extends WidgetType {
     box.setAttribute("role", "checkbox");
     box.setAttribute("aria-checked", String(this.checked));
     box.title = this.checked ? "Снять отметку" : "Отметить";
-    box.textContent = this.checked ? "✓" : "";
+
+    // The mark is drawn, not typed: its size and its stroke do not depend on
+    // the font the system happens to have.
+    if (this.checked) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      const mark = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      mark.setAttribute("d", "M4.8 12.6l4.8 4.89 9.6-10.98");
+      svg.appendChild(mark);
+      box.appendChild(svg);
+    }
 
     // The caret must not jump into the line when the box is pressed.
     box.addEventListener("mousedown", (event) => {
@@ -169,6 +180,14 @@ export function buildLivePreview(state: EditorState): DecorationSet {
           range.to,
         ),
       );
+
+      // The text of a done item is crossed out together with the space that
+      // follows the box, the box itself stays a box of the interface.
+      const item = state.doc.lineAt(range.from);
+      if (range.checked && range.to < item.to) {
+        mark(range.to, item.to, "cm-md-task-done");
+      }
+
       continue;
     }
 
@@ -219,22 +238,59 @@ export function buildLivePreview(state: EditorState): DecorationSet {
   return Decoration.set(decorations, true);
 }
 
+/** The wrapper that holds the gap above a heading. */
+const HEADING_GAP = BlockWrapper.create({
+  tagName: "div",
+  attributes: { class: "cm-md-heading-gap" },
+});
+
+/**
+ * Builds the wrappers that hold the gap above every heading.
+ *
+ * The gap stands outside of the line of the heading, so CodeMirror measures it
+ * as the space above the block and the number of the gutter stays at the
+ * height of the heading itself. The first line of a document starts at the top
+ * of the editor and has no gap above it.
+ */
+export function buildHeadingGaps(state: EditorState): RangeSet<BlockWrapper> {
+  const syntax = parseMarkdown(state.doc.toString());
+  const wrappers: Range<BlockWrapper>[] = [];
+
+  for (const range of syntax.ranges) {
+    if (range.kind !== "heading") continue;
+    const line = state.doc.lineAt(range.from);
+    if (line.from === 0) continue;
+    wrappers.push(HEADING_GAP.range(line.from, line.to));
+  }
+
+  return BlockWrapper.set(wrappers, true);
+}
+
 /** The extension that draws the note as a preview. */
 export const livePreview = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
+    gaps: RangeSet<BlockWrapper>;
 
     constructor(view: EditorView) {
       this.decorations = buildLivePreview(view.state);
+      this.gaps = buildHeadingGaps(view.state);
     }
 
     update(update: ViewUpdate) {
+      if (update.docChanged) {
+        this.gaps = buildHeadingGaps(update.state);
+      }
       if (update.docChanged || update.selectionSet) {
         this.decorations = buildLivePreview(update.state);
       }
     }
   },
-  { decorations: (value) => value.decorations },
+  {
+    decorations: (value) => value.decorations,
+    provide: (plugin) =>
+      EditorView.blockWrappers.of((view) => view.plugin(plugin)?.gaps ?? BlockWrapper.set([])),
+  },
 );
 
 /** The extensions of the live preview. */

@@ -21,7 +21,8 @@ pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const INSTRUCTIONS: &str = "MCPad is a local knowledge base: a plain directory of notes. \
 Start with `vault_info` and `list_files`, then read with `read_file` and look for \
 something with `search`. Paths are relative to the root of the vault and use forward \
-slashes. The tools that change the vault (`write_file` and `delete_file`) need a \
+slashes. A note (`.md`) is stored with LF line endings, the way Obsidian stores it. \
+The tools that change the vault (`write_file` and `delete_file`) need a \
 confirmation of the user and fail when the change is refused.";
 
 /// The number of the requests to confirm, used for the identifiers.

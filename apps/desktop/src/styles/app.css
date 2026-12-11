@@ -15,6 +15,47 @@
   box-sizing: border-box;
 }
 
+/*
+ * The scrollbars are thin and dark: a 7px thumb with a 3px gap on the outer
+ * side. The standard `scrollbar-width` and `scrollbar-color` stay unset on
+ * purpose, because Chromium ignores these pseudo elements as soon as one of
+ * them is set.
+ */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--mcpad-border);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:vertical {
+  border-width: 0 3px 0 0;
+  border-style: solid;
+  border-color: transparent;
+}
+
+*::-webkit-scrollbar-thumb:horizontal {
+  border-width: 0 0 3px 0;
+  border-style: solid;
+  border-color: transparent;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--mcpad-border-strong);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 html,
 body,
 #root {
@@ -35,66 +76,163 @@ body {
   height: 100%;
 }
 
-.app-toolbar {
+/*
+ * The title bar.
+ *
+ * The window has no frame of its own, so the bar is the only thing that moves
+ * it. It is 39px high and carries a 1px line under it. Its left part is as
+ * wide as the ribbon and the sidebar together, therefore its right border
+ * continues the border of the sidebar up to the top of the window.
+ */
+.app-titlebar {
+  display: flex;
+  flex: 0 0 auto;
+  height: 40px;
+  background: var(--mcpad-color-component-tab-bg);
+  /* Nothing in the bar may be marked while the window is moved. */
+  user-select: none;
+}
+
+.app-titlebar-left {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--mcpad-spacing-md);
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
-  background: var(--mcpad-color-component-toolbar-bg);
-  border-bottom: 1px solid var(--mcpad-color-component-toolbar-border);
-  color: var(--mcpad-color-component-toolbar-text);
+  flex: 0 0 auto;
+  width: 344px;
+  height: 40px;
+  border-right: 1px solid var(--mcpad-border);
+  border-bottom: 1px solid var(--mcpad-border);
 }
 
-.app-brand {
-  font-weight: var(--mcpad-typography-font-weight-semibold);
-  letter-spacing: var(--mcpad-typography-letter-spacing-wide);
-}
-
-.app-theme {
+.app-titlebar-center {
   display: flex;
-  gap: var(--mcpad-spacing-sm);
+  flex: 1;
+  min-width: 0;
 }
 
-.app-vault {
+.app-titlebar-right {
   display: flex;
+  flex: 0 0 auto;
+  height: 40px;
+  border-bottom: 1px solid var(--mcpad-border);
+}
+
+.app-titlebar button {
+  display: inline-flex;
   align-items: center;
-  gap: var(--mcpad-spacing-sm);
-  flex: 1;
-  max-width: 640px;
-}
-
-.app-vault input {
-  flex: 1;
-  min-width: 160px;
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
-  border: 1px solid var(--mcpad-border);
-  border-radius: var(--mcpad-radius-sm);
-  background: var(--mcpad-bg-sunken);
-  color: var(--mcpad-fg);
-  font: inherit;
-}
-
-.app-vault button,
-.app-theme button {
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
-  border: 1px solid var(--mcpad-border);
-  border-radius: var(--mcpad-radius-sm);
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
   background: transparent;
-  color: inherit;
   cursor: pointer;
-  font: inherit;
+  --mcpad-icon-size: 16px;
 }
 
-.app-vault button:disabled {
-  opacity: 0.5;
-  cursor: default;
+.app-titlebar .app-icon {
+  color: var(--mcpad-fg-muted);
 }
 
-.app-theme button.is-active {
-  background: var(--mcpad-accent);
-  border-color: var(--mcpad-accent);
-  color: var(--mcpad-accent-fg);
+/* The button of the left sidebar stands over the column of the ribbon. */
+.app-titlebar-panel {
+  width: 43px;
+  height: 39px;
+}
+
+/* The vault, the search and the bookmarks: 28px each, 3px apart. */
+.app-titlebar-group {
+  display: flex;
+  gap: 3px;
+  padding-left: 9px;
+}
+
+.app-titlebar-button {
+  width: 28px;
+  height: 25px;
+  border-radius: var(--mcpad-radius-sm);
+}
+
+/*
+ * The folder of the vault is drawn larger than the icons around it, and a
+ * pixel lower: the cell is 25px high, an icon of 18px would otherwise stand
+ * half a pixel above the middle of the row.
+ */
+.app-titlebar button.app-titlebar-vault {
+  --mcpad-icon-size: 18px;
+  padding-top: 1px;
+}
+
+.app-titlebar-side {
+  width: 48px;
+  height: 39px;
+}
+
+.app-titlebar-button:hover,
+.app-titlebar-side:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-titlebar-button.is-active,
+.app-titlebar-side.is-active {
+  background: var(--mcpad-color-semantic-surface-selected);
+}
+
+.app-titlebar-button.is-active .app-icon,
+.app-titlebar-side.is-active .app-icon {
+  color: var(--mcpad-fg);
+}
+
+/* The buttons of the window: 44px each, their icons are 10px of ink. */
+.app-window-button {
+  width: 44px;
+  height: 39px;
+}
+
+.app-window-button .app-icon {
+  color: var(--mcpad-fg-secondary);
+}
+
+.app-window-button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+/* A browser tab has no window of its own, only the room of the buttons stays. */
+.app.is-browser .app-window-button {
+  visibility: hidden;
+}
+
+/*
+ * The ribbon.
+ *
+ * It is 43px wide with a 1px border on its right. The icons are 16px in cells
+ * of 30px, the first cell starts 5px under the title bar.
+ */
+.app-ribbon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  padding-top: 5px;
+  background: var(--mcpad-color-component-sidebar-bg);
+  border-right: 1px solid var(--mcpad-color-component-sidebar-border);
+}
+
+.app-ribbon button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 43px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  --mcpad-icon-size: 16px;
+}
+
+.app-ribbon button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
 }
 
 .app-body {
@@ -104,20 +242,327 @@ body {
 }
 
 .app-sidebar {
-  width: 260px;
-  padding: var(--mcpad-spacing-md);
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  /* 299px of content and the 1px border on its side. */
+  width: 300px;
   background: var(--mcpad-color-component-sidebar-bg);
   border-right: 1px solid var(--mcpad-color-component-sidebar-border);
   color: var(--mcpad-color-component-sidebar-text);
-  overflow: auto;
 }
 
-.app-sidebar-title {
-  margin-bottom: var(--mcpad-spacing-md);
-  font-size: var(--mcpad-typography-font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: var(--mcpad-typography-letter-spacing-wide);
+/*
+ * The header of the sidebar: five icons of 16px in cells of 30px, grouped in
+ * the middle of the sidebar.
+ */
+.app-sidebar-header {
+  display: flex;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 40px;
+}
+
+.app-sidebar-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  --mcpad-icon-size: 16px;
+}
+
+.app-sidebar-header button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+/* The folder of the files is drawn larger than the icons around it. */
+.app-sidebar-header .app-sidebar-files {
+  --mcpad-icon-size: 18px;
+}
+
+/*
+ * The body of a sidebar scrolls between the header and the row of the vault.
+ * The rows stand 12px from the left edge and 10px from the right one, the
+ * first row starts 4px under the header.
+ */
+.app-sidebar-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  padding: 4px 10px 12px 12px;
+  overflow-y: auto;
+}
+
+/*
+ * The row of the vault: a 1px line and 41px under it, at the bottom of the
+ * left sidebar. The chevron stands 24px from the left edge, the name starts
+ * at 40px, the two icons of the right side 48px and 20px from the right edge.
+ */
+.app-vault-row {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  /* The line and the 41px under it, both inside the border box. */
+  height: 42px;
+  border-top: 1px solid var(--mcpad-color-component-sidebar-border);
+}
+
+.app-vault-row button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  --mcpad-icon-size: 16px;
+}
+
+.app-vault-chevron {
+  width: 16px;
+  height: 16px;
+  margin-left: 16px;
+}
+
+.app-vault-chevron .app-icon {
+  transition: transform 120ms ease;
+}
+
+/* The chevron of an open row points down. */
+.app-vault-chevron.is-open .app-icon {
+  transform: rotate(-90deg);
+}
+
+.app-vault-row button.app-vault-name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--mcpad-fg);
+  font-weight: var(--mcpad-typography-font-weight-bold);
+  line-height: 24px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-vault-row button.app-vault-name.is-empty {
   color: var(--mcpad-fg-muted);
+  font-weight: var(--mcpad-typography-font-weight-regular);
+}
+
+.app-vault-row button.app-vault-icon,
+.app-vault-row button.app-vault-chevron {
+  border-radius: var(--mcpad-radius-sm);
+}
+
+.app-vault-row button.app-vault-icon:hover,
+.app-vault-row button.app-vault-chevron:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-vault-path {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0 12px 0 8px;
+  padding: 0 var(--mcpad-spacing-sm);
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg-sunken);
+  color: var(--mcpad-fg);
+  font: inherit;
+  outline: none;
+}
+
+.app-vault-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+}
+
+.app-vault-mcp {
+  margin-right: 12px;
+}
+
+.app-vault-mcp.is-on .app-icon {
+  color: var(--mcpad-fg);
+}
+
+.app-vault-settings {
+  margin-right: 13px;
+}
+
+/* The number of the changes that wait for the user, over the icon. */
+.app-vault-mcp .app-mcp-badge {
+  position: absolute;
+  top: -5px;
+  right: -8px;
+  min-width: 14px;
+  padding: 0 3px;
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/*
+ * The breadcrumbs stand on the background of the editor, so the active tab
+ * flows into them. Every icon sits a pixel above the middle of the row.
+ */
+.app-breadcrumbs {
+  display: flex;
+  align-items: flex-start;
+  flex: 0 0 auto;
+  height: 40px;
+  background: var(--mcpad-bg);
+  user-select: none;
+}
+
+.app-breadcrumbs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  --mcpad-icon-size: 16px;
+}
+
+/* The steps of the history: their centres stand 25px and 54px from the edge. */
+.app-crumb-arrow {
+  width: 28px;
+}
+
+.app-breadcrumbs .app-crumb-arrow:first-child {
+  margin-left: 11px;
+}
+
+/* The second step stands a pixel further than a cell of 28px would put it. */
+.app-crumb-arrow + .app-crumb-arrow {
+  margin-left: 1px;
+}
+
+.app-crumb-arrow .app-icon {
+  color: var(--mcpad-fg-muted);
+}
+
+.app-crumb-arrow:disabled {
+  cursor: default;
+}
+
+.app-crumb-arrow:disabled .app-icon {
+  color: var(--mcpad-border-strong);
+}
+
+.app-crumb-arrow:hover:not(:disabled),
+.app-crumb-mode:hover,
+.app-crumb-menu:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-crumb-title {
+  flex: 1;
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  color: var(--mcpad-fg-secondary);
+  /* The baseline of the name stands 23px under the top of the row. */
+  font-size: var(--mcpad-typography-font-size-md);
+  line-height: 35px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-crumb-mode {
+  width: 16px;
+  margin-right: 12px;
+}
+
+.app-crumb-menu {
+  width: 16px;
+  margin-right: 18px;
+}
+
+/*
+ * A menu opens under its button, or above it when the button stands at the
+ * bottom of the window.
+ */
+.app-menu-anchor {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.app-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: min(60vh, 420px);
+  margin-top: 4px;
+  padding: 4px;
+  overflow-y: auto;
+  background: var(--mcpad-color-component-modal-bg);
+  border: 1px solid var(--mcpad-color-component-modal-border);
+  border-radius: var(--mcpad-radius-md);
+  box-shadow: var(--mcpad-shadow-md);
+}
+
+.app-menu-anchor.is-up .app-menu {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 4px;
+}
+
+.app-menu-caption {
+  padding: 4px 10px 2px;
+  color: var(--mcpad-fg-muted);
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+.app-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-menu button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-menu-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  --mcpad-icon-size: 16px;
 }
 
 .app-tree {
@@ -126,16 +571,16 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .app-tree-files {
   list-style: none;
-  margin: 0;
+  margin: 3px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .app-tree-dir {
@@ -144,7 +589,7 @@ body {
   gap: var(--mcpad-spacing-sm);
   padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
   font-size: var(--mcpad-typography-font-size-xs);
-  color: var(--mcpad-fg-muted);
+  color: var(--mcpad-fg-secondary);
 }
 
 .app-icon {
@@ -152,8 +597,26 @@ body {
   color: var(--mcpad-fg-muted);
 }
 
+/* An icon is muted unless its button names a colour of its own. */
+.app-tab-new .app-icon,
+.app-tab-close .app-icon,
+.app-quick-clear .app-icon {
+  color: inherit;
+}
+
 .app-tree button.is-active .app-icon {
   color: var(--mcpad-accent);
+}
+
+/*
+ * The chevron of a folder is the only icon of the row. It is muted, like the
+ * chevron of the vault row, and it stands on the middle of the x-height of the
+ * name: centred in the row it would sit 0.164em above that middle, half the
+ * difference between the ascent, the descent and the x-height of the font.
+ */
+.app-tree button.app-tree-dir .app-icon {
+  color: var(--mcpad-fg-muted);
+  transform: translateY(0.164em);
 }
 
 .app-tree button {
@@ -161,9 +624,9 @@ body {
   align-items: center;
   gap: var(--mcpad-spacing-sm);
   width: 100%;
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  padding: 0 var(--mcpad-spacing-md);
   border: none;
-  border-radius: var(--mcpad-radius-sm);
+  border-radius: var(--mcpad-radius-row);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -177,6 +640,7 @@ body {
 
 .app-tree button.is-active {
   background: var(--mcpad-color-semantic-surface-selected);
+  color: var(--mcpad-fg);
 }
 
 .app-main {
@@ -184,26 +648,57 @@ body {
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  /* The status bar floats over the bottom of the main area. */
+  position: relative;
 }
 
 .app-tabs {
   display: flex;
-  gap: 2px;
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-sm) 0;
-  background: var(--mcpad-color-component-tab-bg);
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  /* The first tab stands 8px from the side, its hairline included. */
+  padding: 5px 7px 1px;
+  /*
+   * The line under the tabs is a part of the background, not a border: the
+   * scroll container clips its children at the padding box, and the active
+   * tab has to cover the line it stands on.
+   */
+  background:
+    linear-gradient(var(--mcpad-border), var(--mcpad-border)) bottom / 100% 1px no-repeat,
+    var(--mcpad-color-component-tab-bg);
   overflow-x: auto;
 }
 
+/* The tabs scroll with the wheel, the scrollbar itself would only steal room. */
+.app-tabs::-webkit-scrollbar {
+  display: none;
+}
+
 .app-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  border-radius: var(--mcpad-radius-sm) var(--mcpad-radius-sm) 0 0;
+  flex: 0 0 auto;
+  height: 35px;
+  /* The tab reaches over the border of the bar, the way a tab joins its page. */
+  margin-bottom: -1px;
+  padding: 0 3px 0 11px;
+  /* The hairline belongs to the tab, it stays invisible until the tab is active. */
+  border: 1px solid transparent;
+  border-bottom: none;
 }
 
 .app-tab button {
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  /* The content of a tab stands a pixel above the middle of its body. */
+  margin-bottom: 2px;
+  padding: 0;
   border: none;
-  border-radius: inherit;
   background: transparent;
   color: var(--mcpad-color-component-tab-inactive-text);
   cursor: pointer;
@@ -212,21 +707,63 @@ body {
 }
 
 .app-tab.is-active {
+  z-index: 1;
   background: var(--mcpad-color-component-tab-active-bg);
+  border-color: var(--mcpad-border);
+  border-radius: var(--mcpad-radius-prompt) var(--mcpad-radius-prompt) 0 0;
+}
+
+/*
+ * The shoulders of the active tab widen it towards the border of the bar.
+ * The fill of the shoulder follows a curve of 8px, the hairline leaves the
+ * side of the tab 10px above the bar and runs along a wider curve into the
+ * border of the bar. The box of the shoulder starts at the outer edge of the
+ * tab, 11px away from the padding box the browser measures from.
+ */
+.app-tab.is-active::before,
+.app-tab.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 11px;
+  height: 10px;
+  background:
+    radial-gradient(
+      circle at 0 0,
+      transparent 10px,
+      var(--mcpad-border) 10px,
+      var(--mcpad-border) 11px,
+      transparent 11px
+    ),
+    radial-gradient(
+      circle at 0 0,
+      transparent 8px,
+      var(--mcpad-color-component-tab-active-bg) 8px
+    )
+    2px 2px / 9px 8px no-repeat;
+}
+
+.app-tab.is-active::before {
+  left: -11px;
+}
+
+/* The right shoulder is the left one, mirrored. */
+.app-tab.is-active::after {
+  right: -11px;
+  transform: scaleX(-1);
 }
 
 .app-tab.is-active button {
   color: var(--mcpad-color-component-tab-active-text);
 }
 
-.app-tab .app-tab-close {
-  padding-left: 0;
-  padding-right: var(--mcpad-spacing-sm);
-  opacity: 0.6;
+.app-tab button.app-tab-close {
+  width: 28px;
+  color: var(--mcpad-fg-secondary);
 }
 
-.app-tab .app-tab-close:hover {
-  opacity: 1;
+.app-tab button.app-tab-close:hover {
+  color: var(--mcpad-fg);
 }
 
 .app-panes {
@@ -261,6 +798,11 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  /*
+   * CodeMirror raises its gutters above everything around them. The editor
+   * keeps that order to itself, so the status bar stays on top of it.
+   */
+  isolation: isolate;
 }
 
 .editor {
@@ -358,16 +900,6 @@ body {
   white-space: nowrap;
 }
 
-.app-status-right input {
-  width: 72px;
-  padding: 2px var(--mcpad-spacing-sm);
-  border: 1px solid var(--mcpad-border);
-  border-radius: var(--mcpad-radius-xs);
-  background: var(--mcpad-bg-sunken);
-  color: inherit;
-  font: inherit;
-}
-
 .app-empty {
   display: grid;
   place-items: center;
@@ -375,21 +907,44 @@ body {
   color: var(--mcpad-fg-muted);
 }
 
+/*
+ * The status bar floats over the bottom right corner of the main area. It has
+ * a border on its top and on its left side only, the other two sides are the
+ * edges of the window.
+ */
 .app-statusbar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--mcpad-spacing-lg);
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  max-width: 100%;
+  /* 26px of the pill and the 1px border above it. */
+  height: 27px;
+  padding: 0 8px;
   background: var(--mcpad-color-component-statusbar-bg);
   color: var(--mcpad-color-component-statusbar-text);
-  font-size: var(--mcpad-typography-font-size-xs);
+  font-size: var(--mcpad-typography-font-size-md);
+  white-space: nowrap;
   border-top: 1px solid var(--mcpad-border);
+  border-left: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-row) 0 0 0;
+}
+
+/* A long message is cut, it never pushes the controls out of the pill. */
+.app-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app-status-right {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: var(--mcpad-spacing-md);
 }
 
@@ -397,19 +952,38 @@ body {
   display: inline-flex;
   align-items: center;
   gap: var(--mcpad-spacing-sm);
+  height: 20px;
+  padding: 0 var(--mcpad-spacing-sm);
+  border-radius: var(--mcpad-radius-xs);
 }
 
+.app-status-right label:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+/* The controls of the pill look like its text, they have no frame of their own. */
+.app-status-right input,
 .app-status-right select {
-  padding: 2px var(--mcpad-spacing-sm);
-  border: 1px solid var(--mcpad-border);
-  border-radius: var(--mcpad-radius-xs);
-  background: var(--mcpad-bg-sunken);
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
   color: inherit;
   font: inherit;
+  outline: none;
+  cursor: pointer;
 }
 
-.app-dirty {
-  color: var(--mcpad-warning);
+.app-status-right input {
+  width: 48px;
+  cursor: text;
+}
+
+/* The arrows of a number field would take the room of the field itself. */
+.app-status-right input::-webkit-inner-spin-button,
+.app-status-right input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /*
@@ -421,7 +995,8 @@ body {
 
 .app-mcp {
   position: fixed;
-  top: 0;
+  /* The panel starts under the title bar, so the window stays in reach. */
+  top: 40px;
   right: 0;
   bottom: 0;
   width: 400px;

@@ -56,8 +56,8 @@ test("token paths become kebab case css variables", () => {
 
 test("flattening covers every leaf of the token tree", () => {
   const variables = flattenTheme(dark);
-  assert.equal(variables["--mcpad-color-semantic-surface-base"], "#1c2027");
-  assert.equal(variables["--mcpad-color-primitive-gray-900"], "#1c2027");
+  assert.equal(variables["--mcpad-color-semantic-surface-base"], "#1c1c1c");
+  assert.equal(variables["--mcpad-color-primitive-gray-900"], "#1c1c1c");
   assert.equal(variables["--mcpad-typography-font-size-md"], "13px");
   assert.equal(variables["--mcpad-radius-md"], "6px");
   assert.equal(variables["--mcpad-density-scale"], "1");
@@ -66,9 +66,9 @@ test("flattening covers every leaf of the token tree", () => {
 
 test("aliases point at the canonical tokens", () => {
   const aliases = aliasVariables(dark);
-  assert.equal(aliases["--mcpad-bg"], "#1c2027");
-  assert.equal(aliases["--mcpad-fg"], "#e8ebf0");
-  assert.equal(aliases["--mcpad-accent"], "#2563eb");
+  assert.equal(aliases["--mcpad-bg"], "#1c1c1c");
+  assert.equal(aliases["--mcpad-fg"], "#dadada");
+  assert.equal(aliases["--mcpad-accent"], "#8257f0");
 });
 
 test("applying a theme writes css variables and the mode attribute", () => {
@@ -76,7 +76,7 @@ test("applying a theme writes css variables and the mode attribute", () => {
   const names = applyTheme(dark, target);
 
   assert.ok(names.includes("--mcpad-color-semantic-surface-base"));
-  assert.equal(target.properties.get("--mcpad-color-semantic-surface-base"), "#1c2027");
+  assert.equal(target.properties.get("--mcpad-color-semantic-surface-base"), "#1c1c1c");
   assert.equal(target.attributes.get("data-theme-mode"), "dark");
   assert.equal(target.attributes.get("data-theme-name"), "MCPad Dark");
 });
@@ -108,8 +108,8 @@ test("a partial user theme inherits every missing token", () => {
   assert.deepEqual(result.errors, []);
   assert.equal(result.theme.name, "My theme");
   assert.equal(result.theme.tokens.color.semantic.surface.base, "#101010");
-  assert.equal(result.theme.tokens.color.semantic.surface.raised, "#232833");
-  assert.equal(result.theme.tokens.color.semantic.text.primary, "#e8ebf0");
+  assert.equal(result.theme.tokens.color.semantic.surface.raised, "#282828");
+  assert.equal(result.theme.tokens.color.semantic.text.primary, "#dadada");
 });
 
 test("an invalid colour falls back to the default value", () => {
@@ -125,7 +125,7 @@ test("an invalid colour falls back to the default value", () => {
 
   assert.equal(result.errors.length, 1);
   assert.match(result.errors[0], /not a hex colour/);
-  assert.equal(result.theme.tokens.color.semantic.surface.base, "#1c2027");
+  assert.equal(result.theme.tokens.color.semantic.surface.base, "#1c1c1c");
 });
 
 test("unknown tokens of a fixed section are rejected", () => {

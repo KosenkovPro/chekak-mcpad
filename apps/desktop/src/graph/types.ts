@@ -56,13 +56,14 @@ export interface GraphData {
  * The radius of a node, in pixels.
  *
  * The size grows with the square root of the number of links, so that a note
- * with many links does not hide its neighbours. Obsidian keeps the radius
- * between eight and thirty pixels.
+ * with many links does not hide its neighbours: a note with one link measures
+ * eight pixels, a note with five links sixteen and three quarters. Obsidian
+ * keeps the radius between eight and thirty pixels.
  */
 export function nodeRadius(weight: number, nodeSizeMultiplier: number): number {
   return (
     nodeSizeMultiplier *
-    Math.max(8, Math.min(3 * Math.sqrt(weight + 1), 30))
+    Math.max(8, Math.min(1 + 7 * Math.sqrt(Math.max(weight, 0)), 30))
   );
 }
 

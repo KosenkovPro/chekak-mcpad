@@ -62,6 +62,9 @@ fn read_file_full(path: String, state: State<'_, AppState>) -> Result<OpenDocume
 /// `complete` tells whether the text is the whole content of the file. A part
 /// of a huge file is never written back, because that would cut the rest of
 /// the note away.
+///
+/// The line ending the file was written with is returned, so the interface
+/// shows what is on disk.
 #[tauri::command]
 fn write_file(
     path: String,
@@ -70,14 +73,15 @@ fn write_file(
     line_ending: Option<String>,
     complete: Option<bool>,
     state: State<'_, AppState>,
-) -> Result<()> {
-    state.service()?.write_file(
+) -> Result<String> {
+    let written = state.service()?.write_file(
         &path,
         &text,
         encoding.as_deref(),
         line_ending.as_deref(),
         complete.unwrap_or(true),
-    )
+    )?;
+    Ok(written.label().to_string())
 }
 
 /// Converts a file to another encoding or line ending, in place.
@@ -188,6 +192,60 @@ fn mcp_resolve_write(id: String, allow: bool, app: AppHandle, state: State<'_, M
         let _ = app.emit(SETTLED_EVENT, id);
     }
     answered
+}
+
+/// Turns a failure of the window into an error of the application.
+fn window_error(action: &str, error: tauri::Error) -> Error {
+    Error::message(format!("the window cannot be {action}: {error}"))
+}
+
+/// Starts dragging the window by the empty part of its title bar.
+#[tauri::command]
+fn window_start_dragging(window: tauri::WebviewWindow) -> Result<()> {
+    window
+        .start_dragging()
+        .map_err(|error| window_error("dragged", error))
+}
+
+/// Minimizes the window.
+#[tauri::command]
+fn window_minimize(window: tauri::WebviewWindow) -> Result<()> {
+    window
+        .minimize()
+        .map_err(|error| window_error("minimized", error))
+}
+
+/// Maximizes the window, or brings it back to the size it had before.
+#[tauri::command]
+fn window_toggle_maximize(window: tauri::WebviewWindow) -> Result<()> {
+    if window
+        .is_maximized()
+        .map_err(|error| window_error("checked", error))?
+    {
+        window
+            .unmaximize()
+            .map_err(|error| window_error("restored", error))
+    } else {
+        window
+            .maximize()
+            .map_err(|error| window_error("maximized", error))
+    }
+}
+
+/// Closes the window the way the button of the system does.
+#[tauri::command]
+fn window_close(window: tauri::WebviewWindow) -> Result<()> {
+    window
+        .close()
+        .map_err(|error| window_error("closed", error))
+}
+
+/// Tells whether the window fills the screen.
+#[tauri::command]
+fn window_is_maximized(window: tauri::WebviewWindow) -> Result<bool> {
+    window
+        .is_maximized()
+        .map_err(|error| window_error("checked", error))
 }
 
 /// The directory with the built-in themes, bundled with the application.
@@ -330,7 +388,12 @@ pub fn run() {
             open_vault,
             mcp_status,
             mcp_pending_writes,
-            mcp_resolve_write
+            mcp_resolve_write,
+            window_start_dragging,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
+            window_is_maximized
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the MCPad shell");

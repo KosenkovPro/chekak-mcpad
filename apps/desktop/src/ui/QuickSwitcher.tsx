@@ -66,7 +66,6 @@ export function QuickSwitcher({ open, files, onClose, onOpen, onCreate }: QuickS
     <div className="app-modal" role="dialog" aria-modal="true" aria-label="Быстрый переход">
       <div className="app-quick" onClick={(event) => event.stopPropagation()}>
         <div className="app-quick-input">
-          <Icon name="search" />
           <input
             ref={input}
             type="text"
@@ -89,6 +88,21 @@ export function QuickSwitcher({ open, files, onClose, onOpen, onCreate }: QuickS
               }
             }}
           />
+          {query.length > 0 && (
+            <button
+              type="button"
+              className="app-quick-clear"
+              aria-label="Очистить"
+              title="Очистить"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setQuery("");
+                input.current?.focus();
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          )}
         </div>
 
         <ul className="app-quick-list">

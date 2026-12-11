@@ -37,6 +37,16 @@ export interface Frontmatter {
   body: string;
 }
 
+/** The block of the properties of a note, with its place in the text. */
+export interface FrontmatterBlock {
+  /** Where the block starts: the first character of the note. */
+  from: number;
+  /** Where the block ends: the last character of the line that closes it. */
+  to: number;
+  /** The fields of the block. A field with several values holds a list. */
+  fields: Record<string, string[]>;
+}
+
 /** The lines that are inside a fenced block of code. */
 function codeLines(text: string): Set<number> {
   const inside = new Set<number>();
@@ -123,26 +133,19 @@ export function parseTags(text: string): string[] {
 }
 
 /**
- * The properties of a note.
+ * Reads the fields of the lines that lie between the two `---` lines.
  *
- * Only the plain forms are understood: `key: value` and a list of values below
- * a key. A note without properties keeps its text as it is.
+ * Only the plain forms are understood: `key: value` and a list of values
+ * below a key.
  */
-export function parseFrontmatter(text: string): Frontmatter {
-  const lines = text.split("\n");
-  if (lines[0]?.trim() !== "---") {
-    return { fields: {}, body: text };
-  }
-
-  const end = lines.findIndex((line, index) => index > 0 && line.trim() === "---");
-  if (end < 0) {
-    return { fields: {}, body: text };
-  }
-
+function parseFields(lines: string[]): Record<string, string[]> {
   const fields: Record<string, string[]> = {};
   let current: string | null = null;
 
-  for (const line of lines.slice(1, end)) {
+  for (const raw of lines) {
+    // A line of a text with CRLF ends with a carriage return.
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+
     const list = /^\s*-\s+(.*)$/.exec(line);
     if (list && current) {
       fields[current].push(list[1].trim());
@@ -168,7 +171,49 @@ export function parseFrontmatter(text: string): Frontmatter {
     fields[current] = value.length > 0 ? [value] : [];
   }
 
-  return { fields, body: lines.slice(end + 1).join("\n") };
+  return fields;
+}
+
+/**
+ * The block of the properties of a note, when it has one.
+ *
+ * The block opens with `---` on the first line of the note and closes with
+ * the next line that holds nothing but `---`. A note that opens with `---`
+ * and never closes it has no properties: the lines stay a part of its text.
+ * The positions count characters, the same unit the editor works in.
+ */
+export function frontmatterBlock(text: string): FrontmatterBlock | null {
+  const firstBreak = text.indexOf("\n");
+  const first = firstBreak < 0 ? text : text.slice(0, firstBreak);
+  if (first.trim() !== "---") return null;
+
+  // The closing line holds nothing but `---`; blank lines before it belong to
+  // the block as well. The block ends with the dashes, in front of the break.
+  const closing = /\n\s*---[^\S\r\n]*(?=\r?\n|$)/.exec(text);
+  if (!closing) return null;
+
+  return {
+    from: 0,
+    to: closing.index + closing[0].length,
+    fields: parseFields(text.slice(firstBreak + 1, closing.index).split("\n")),
+  };
+}
+
+/**
+ * The properties of a note.
+ *
+ * Only the plain forms are understood: `key: value` and a list of values below
+ * a key. A note without properties keeps its text as it is.
+ */
+export function parseFrontmatter(text: string): Frontmatter {
+  const block = frontmatterBlock(text);
+  if (!block) {
+    return { fields: {}, body: text };
+  }
+
+  // The break that ends the closing line belongs to the block.
+  const rest = text.slice(block.to);
+  return { fields: block.fields, body: rest.replace(/^(?:\r\n?|\n)/, "") };
 }
 
 /** The name of a note without the directory and without the extension. */

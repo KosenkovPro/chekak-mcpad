@@ -13,6 +13,8 @@
  * previous line break, no matter how many bytes it takes in the file.
  */
 
+import { frontmatterBlock } from "../workspace/markdown.ts";
+
 /** What a piece of the syntax is. */
 export type MdKind =
   | "heading"
@@ -387,7 +389,15 @@ export function parseMarkdown(text: string): MdSyntax {
   const blocks: MdCodeBlock[] = [];
   const lines = splitLines(text);
 
+  // The properties of a note are YAML and not Markdown: their lines keep
+  // their text, so a `---` in front of them is no horizontal rule and a `#`
+  // among them is no heading.
+  const properties = frontmatterBlock(text);
   let index = 0;
+  if (properties) {
+    while (index < lines.length && lines[index].from <= properties.to) index += 1;
+  }
+
   while (index < lines.length) {
     const line = lines[index];
 
