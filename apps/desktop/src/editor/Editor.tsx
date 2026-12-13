@@ -30,6 +30,7 @@ import {
 } from "@codemirror/language";
 import { highlightSelectionMatches, selectNextOccurrence } from "@codemirror/search";
 import { markdown } from "@codemirror/lang-markdown";
+import { languages } from "@codemirror/language-data";
 
 import { mcpadEditorTheme, mcpadHighlighting } from "./editorTheme.ts";
 import { caretInProperties, createNoteHeader } from "./noteHeader.ts";
@@ -385,7 +386,9 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
           highlightActiveLine(),
           highlightSelectionMatches(),
           EditorView.lineWrapping,
-          markdown(),
+          // The grammar of the language a block of code names is loaded when
+          // the block appears, the way the package of the languages does it.
+          markdown({ codeLanguages: languages }),
           mcpadEditorTheme,
           mcpadHighlighting,
           header.initial({

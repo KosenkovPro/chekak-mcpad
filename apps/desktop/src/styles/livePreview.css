@@ -114,8 +114,8 @@
 .cm-content .cm-md-codeblock {
   padding: 0 var(--mcpad-spacing-sm);
   border-left: 2px solid var(--mcpad-color-semantic-border-subtle);
-  background: var(--mcpad-color-semantic-surface-sunken);
-  color: var(--mcpad-color-semantic-text-code);
+  background: var(--mcpad-color-component-code-bg);
+  color: var(--mcpad-color-semantic-text-primary);
   font-family: var(--mcpad-typography-font-family-mono);
   font-size: var(--mcpad-typography-font-size-sm);
 }

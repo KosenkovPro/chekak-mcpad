@@ -113,6 +113,8 @@ pub struct SemanticColorTokens {
     pub canvas: CanvasTokens,
     /// Diff view.
     pub diff: DiffTokens,
+    /// Syntax of the code inside a block of code.
+    pub syntax: SyntaxTokens,
 }
 
 /// Background tokens.
@@ -265,6 +267,29 @@ pub struct DiffTokens {
     pub removed: String,
     /// Modified lines.
     pub modified: String,
+}
+
+/// Syntax tokens.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyntaxTokens {
+    /// Keywords of a language.
+    pub keyword: String,
+    /// Names of functions and methods.
+    pub function: String,
+    /// Strings.
+    pub string: String,
+    /// Numbers and other literal values.
+    pub number: String,
+    /// Comments.
+    pub comment: String,
+    /// Names of types, classes and namespaces.
+    #[serde(rename = "type")]
+    pub r#type: String,
+    /// Operators.
+    pub operator: String,
+    /// Special names: tags, macros and escapes.
+    pub special: String,
 }
 
 /// Typography tokens.

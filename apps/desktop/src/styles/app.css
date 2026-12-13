@@ -272,43 +272,9 @@ body {
 }
 
 /*
- * The header of the sidebar: five icons of 16px in cells of 30px, grouped in
- * the middle of the sidebar.
- */
-.app-sidebar-header {
-  display: flex;
-  justify-content: center;
-  flex: 0 0 auto;
-  height: 40px;
-}
-
-.app-sidebar-header button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  --mcpad-icon-size: 16px;
-}
-
-.app-sidebar-header button:hover {
-  background: var(--mcpad-color-semantic-surface-hover);
-}
-
-/* The folder of the files is drawn larger than the icons around it. */
-.app-sidebar-header .app-sidebar-files {
-  --mcpad-icon-size: 18px;
-}
-
-/*
  * The actions of the sidebar: the four ways to create an entry stand on the
- * left, the two ways to fold the tree of the files stand on the right. The
- * icons are 16px in cells of 28px.
+ * left, the way to fold the tree of the files stands on the right. The icons
+ * are 16px in cells of 28px.
  */
 .app-sidebar-actions {
   display: flex;
@@ -343,9 +309,9 @@ body {
 }
 
 /*
- * The body of a sidebar scrolls between the header and the row of the vault.
+ * The body of a sidebar scrolls between the actions and the row of the vault.
  * The rows stand 12px from the left edge and 10px from the right one, the
- * first row starts 4px under the header.
+ * first row starts 4px under the actions.
  */
 .app-sidebar-body {
   display: flex;
@@ -1110,11 +1076,32 @@ body {
   border-radius: var(--mcpad-radius-row) 0 0 0;
 }
 
-/* A long message is cut, it never pushes the controls out of the pill. */
+/*
+ * A long message is cut, it never pushes the controls out of the pill. The
+ * message gives way before the numbers of the note do.
+ */
 .app-status-text {
+  flex: 0 1000 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/*
+ * The numbers of the note: the backlinks, the properties, the words and the
+ * characters. They stand next to the controls of the pill and are cut before
+ * the controls are when the pill has too little room for all of them.
+ */
+.app-status-stats {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-status-stats span + span {
+  margin-left: var(--mcpad-spacing-md);
 }
 
 .app-status-right {

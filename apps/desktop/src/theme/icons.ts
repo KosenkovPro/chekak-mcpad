@@ -218,10 +218,6 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
     set: "mcpad",
     markup: '<path d="M5.25 5.25l13.5 13.5M18.75 5.25L5.25 18.75"/>',
   },
-  "sidebar-hide": {
-    set: "mcpad",
-    markup: '<path d="M7.275 4.275l9.45 7.725-9.45 7.725" stroke-width="2.35"/>',
-  },
   "vault-chevron": {
     set: "mcpad",
     markup: '<path d="M16.725 4.275l-9.45 7.725 9.45 7.725" stroke-width="2.35"/>',

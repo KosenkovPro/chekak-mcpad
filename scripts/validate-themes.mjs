@@ -265,6 +265,16 @@ const CONTRAST_PAIRS = [
   ["color.semantic.editor.cursor", "color.semantic.editor.bg", 3],
   ["color.semantic.canvas.nodeText", "color.semantic.canvas.nodeBg", 4.5],
   ["color.semantic.canvas.edgeLabel", "color.semantic.canvas.bg", 4.5],
+  // The text of a block of code and every kind of token inside it.
+  ["color.semantic.text.primary", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.keyword", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.function", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.string", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.number", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.comment", "color.component.code.bg", 3],
+  ["color.semantic.syntax.type", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.operator", "color.component.code.bg", 4.5],
+  ["color.semantic.syntax.special", "color.component.code.bg", 4.5],
 ];
 
 /** Looks a token up by its path relative to `tokens`. */

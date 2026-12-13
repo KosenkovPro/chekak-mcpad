@@ -51,7 +51,8 @@
                 "status",
                 "editor",
                 "canvas",
-                "diff"
+                "diff",
+                "syntax"
               ],
               "additionalProperties": false,
               "properties": {
@@ -62,7 +63,8 @@
                 "status": { "$ref": "#/$defs/statusTokens" },
                 "editor": { "$ref": "#/$defs/editorTokens" },
                 "canvas": { "$ref": "#/$defs/canvasTokens" },
-                "diff": { "$ref": "#/$defs/diffTokens" }
+                "diff": { "$ref": "#/$defs/diffTokens" },
+                "syntax": { "$ref": "#/$defs/syntaxTokens" }
               }
             },
             "component": {
@@ -219,6 +221,20 @@
     "diffTokens": {
       "type": "object",
       "required": ["added", "removed", "modified"],
+      "additionalProperties": { "$ref": "#/$defs/color" }
+    },
+    "syntaxTokens": {
+      "type": "object",
+      "required": [
+        "keyword",
+        "function",
+        "string",
+        "number",
+        "comment",
+        "type",
+        "operator",
+        "special"
+      ],
       "additionalProperties": { "$ref": "#/$defs/color" }
     }
   }

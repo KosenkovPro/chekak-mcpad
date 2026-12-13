@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { VaultFile } from "../bridge/types.ts";
-import { buildTree, folderPaths } from "./fileTree.ts";
+import { buildTree, folderPaths, isTreeFolded } from "./fileTree.ts";
 
 /** A file of the vault for the tests. */
 function file(path: string): VaultFile {
@@ -70,5 +70,23 @@ describe("the tree of the vault", () => {
 
     assert.deepEqual(folderPaths(tree), ["notes"]);
     assert.equal(tree[0].children.length, 1);
+  });
+});
+
+describe("the fold of the tree", () => {
+  it("is folded when every folder is collapsed", () => {
+    assert.equal(isTreeFolded(["notes", "notes/deep"], new Set(["notes", "notes/deep"])), true);
+  });
+
+  it("is open when a folder stands open", () => {
+    assert.equal(isTreeFolded(["notes", "notes/deep"], new Set(["notes"])), false);
+  });
+
+  it("is open when no folder is collapsed", () => {
+    assert.equal(isTreeFolded(["notes"], new Set()), false);
+  });
+
+  it("has nothing to fold in a flat vault", () => {
+    assert.equal(isTreeFolded([], new Set()), false);
   });
 });

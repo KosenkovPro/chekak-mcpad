@@ -30,7 +30,6 @@ import { Ribbon } from "./ui/Ribbon.tsx";
 import { RightSidebar } from "./ui/RightSidebar.tsx";
 import { SearchWindow } from "./ui/SearchWindow.tsx";
 import { SidebarActions } from "./ui/SidebarActions.tsx";
-import { SidebarHeader } from "./ui/SidebarHeader.tsx";
 import { TabBar } from "./ui/TabBar.tsx";
 import { TitleBar } from "./ui/TitleBar.tsx";
 import { UpdateDialog } from "./ui/UpdateDialog.tsx";
@@ -44,7 +43,7 @@ import {
   isGraphTab,
   localGraphPath,
 } from "./workspace/graphTabs.ts";
-import { buildTree, folderPaths } from "./workspace/fileTree.ts";
+import { buildTree, folderPaths, isTreeFolded } from "./workspace/fileTree.ts";
 import { kindOf } from "./workspace/kinds.ts";
 import {
   closePane,
@@ -68,6 +67,7 @@ import { movedPath, movedTab, renamedPath } from "./workspace/rename.ts";
 import type { HitsByFile } from "./workspace/query.ts";
 import { scanTags } from "./workspace/scan.ts";
 import type { TagCount } from "./workspace/scan.ts";
+import { noteStats } from "./workspace/stats.ts";
 import { isHiddenPath, visibleFiles } from "./workspace/vaultFiles.ts";
 import type {
   Command,
@@ -235,6 +235,8 @@ export function App() {
 
   // The folders of the tree of the left sidebar that are collapsed.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  /** Whether the tree of the vault that was opened still has to be folded. */
+  const foldPending = useRef(true);
 
   // The path of the vault is edited in the row at the bottom of the sidebar.
   const [vaultEditing, setVaultEditing] = useState(false);
@@ -289,12 +291,34 @@ export function App() {
   const headings = useMemo(() => (active ? parseHeadings(active.text) : []), [active]);
   const outgoing = useMemo(() => (active ? parseWikiLinks(active.text) : []), [active]);
 
+  /** Every folder of the tree of the left sidebar, at any depth. */
+  const treeFolders = useMemo(() => folderPaths(buildTree(files, folders)), [files, folders]);
+  /** Whether every folder of the tree of the left sidebar is collapsed. */
+  const treeFolded = isTreeFolded(treeFolders, collapsed);
+
+  /** The numbers the status bar shows about the document in front of the user. */
+  const stats = useMemo(() => (active ? noteStats(active.text) : null), [active]);
+  /** How many links point at the note in front of the user. */
+  const backlinkCount = useMemo(
+    () => backlinks.reduce((total, group) => total + group.hits.length, 0),
+    [backlinks],
+  );
+
   const refreshFiles = useCallback(async () => {
     try {
       const [list, folderList] = await Promise.all([bridge.listFiles(), bridge.listFolders()]);
       const visible = visibleFiles(list);
+      const visibleFolders = folderList.filter((path) => !isHiddenPath(path));
       setFiles(visible);
-      setFolders(folderList.filter((path) => !isHiddenPath(path)));
+      setFolders(visibleFolders);
+
+      // The tree of a vault that has just been opened starts folded, in the
+      // same render as its files: the user opens the folders they need.
+      if (foldPending.current) {
+        foldPending.current = false;
+        setCollapsed(new Set(folderPaths(buildTree(visible, visibleFolders))));
+      }
+
       return visible;
     } catch (error) {
       setStatus(`Не удалось прочитать Vault: ${errorMessage(error)}`);
@@ -1041,6 +1065,8 @@ export function App() {
         await bridge.openVault(path);
         setVaultPath(path);
         setVaultEditing(false);
+        // The tree of another vault starts folded as well.
+        foldPending.current = true;
         await refreshFiles();
         setStatus(`Vault открыт: ${path}`);
       } catch (error) {
@@ -1066,15 +1092,11 @@ export function App() {
     });
   }, []);
 
-  /** Collapses every folder of the tree. */
-  const collapseAll = useCallback(() => {
-    setCollapsed(new Set(folderPaths(buildTree(files, folders))));
-  }, [files, folders]);
-
-  /** Opens every folder of the tree. */
-  const expandAll = useCallback(() => {
-    setCollapsed(new Set());
-  }, []);
+  /** Folds every folder of the tree or opens them all again. */
+  const toggleFold = useCallback(() => {
+    showLeftMode("files");
+    setCollapsed(treeFolded ? new Set() : new Set(treeFolders));
+  }, [showLeftMode, treeFolded, treeFolders]);
 
   /** Shows the numbers of the lines of the editor or hides them. */
   const toggleLineNumbers = useCallback(() => {
@@ -1455,23 +1477,13 @@ export function App() {
         run: () => toggleLineNumbers(),
       },
       {
-        id: "expand-all",
-        title: "Развернуть всё",
+        id: "toggle-fold",
+        title: treeFolded ? "Развернуть дерево" : "Свернуть дерево",
         group: "Вид",
-        run: () => {
-          showLeftMode("files");
-          expandAll();
-        },
+        run: () => toggleFold(),
       },
-      {
-        id: "collapse-all",
-        title: "Свернуть всё",
-        group: "Вид",
-        run: () => {
-          showLeftMode("files");
-          collapseAll();
-        },
-      },
+      { id: "show-files", title: "Показать файлы", group: "Вид", run: () => showLeftMode("files") },
+      { id: "show-tags", title: "Показать теги", group: "Вид", run: () => showLeftMode("tags") },
       {
         id: "toggle-left",
         title: "Показать или скрыть панель слева",
@@ -1526,8 +1538,6 @@ export function App() {
     activeTabId,
     closeActivePane,
     closeOtherPanes,
-    collapseAll,
-    expandAll,
     goBack,
     goForward,
     newBase,
@@ -1543,7 +1553,9 @@ export function App() {
     startRename,
     themeNames,
     toggleEditorMode,
+    toggleFold,
     toggleLineNumbers,
+    treeFolded,
   ]);
 
   /** The actions the menu of the note offers. */
@@ -1695,7 +1707,9 @@ export function App() {
         searchActive={searchOpen}
         onSearch={() => setSearchOpen(true)}
         bookmarksActive={leftOpen && leftMode === "bookmarks"}
-        onBookmarks={() => showLeftMode("bookmarks")}
+        onBookmarks={() =>
+          leftOpen && leftMode === "bookmarks" ? setLeftMode("files") : showLeftMode("bookmarks")
+        }
         rightOpen={rightOpen}
         onToggleRight={() => setRightOpen((current) => !current)}
       >
@@ -1727,14 +1741,9 @@ export function App() {
               onNewFolder={() => void newFolder()}
               onNewCanvas={() => void newCanvas()}
               onNewBase={() => void newBase()}
-              onExpandAll={expandAll}
-              onCollapseAll={collapseAll}
-            />
-            <SidebarHeader
-              mode={leftMode}
-              onFiles={() => setLeftMode("files")}
-              onTags={() => setLeftMode("tags")}
-              onHide={() => setLeftOpen(false)}
+              foldable={treeFolders.length > 0}
+              folded={treeFolded}
+              onToggleFold={toggleFold}
             />
             <LeftSidebar
               mode={leftMode}
@@ -1818,6 +1827,15 @@ export function App() {
 
           <footer className="app-statusbar">
             <span className="app-status-text">{status}</span>
+            {active && stats && (
+              <span className="app-status-stats">
+                <span>Обратных ссылок: {backlinkCount}</span>
+                <span>Свойств: {stats.properties}</span>
+                {/* Only the beginning of a huge file stands in the editor, its text cannot be counted. */}
+                {!active.large && <span>Слов: {stats.words}</span>}
+                {!active.large && <span>Символов: {stats.characters}</span>}
+              </span>
+            )}
             <span className="app-status-right">
               {active && (
                 <>

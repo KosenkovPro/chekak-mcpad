@@ -124,6 +124,16 @@
           "added": "#005c00",
           "removed": "#990000",
           "modified": "#704300"
+        },
+        "syntax": {
+          "keyword": "#fa99cd",
+          "function": "#e0de71",
+          "string": "#44cf6e",
+          "number": "#e9973f",
+          "comment": "#9e9e9e",
+          "type": "#a882ff",
+          "operator": "#53dfdd",
+          "special": "#ff4d4d"
         }
       },
       "component": {
@@ -151,6 +161,9 @@
         },
         "checkbox": {
           "border": "#ffffff"
+        },
+        "code": {
+          "bg": "#000000"
         },
         "mcp": {
           "toolRead": "#7fb0ff",

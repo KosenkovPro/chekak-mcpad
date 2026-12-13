@@ -2,8 +2,9 @@
  * The actions of the vault at the top of the left sidebar.
  *
  * The four ways to create an entry stand on the left: a note, a folder, a
- * canvas and a database. The two ways to fold the tree of the files stand on
- * the right.
+ * canvas and a database. The one way to fold the tree of the files stands on
+ * the right: it opens the tree when every folder is collapsed and collapses
+ * the tree otherwise. A vault without folders shows no way to fold anything.
  */
 
 import { Icon } from "./Icon.tsx";
@@ -17,10 +18,12 @@ export interface SidebarActionsProps {
   onNewCanvas: () => void;
   /** The user wants a new database. */
   onNewBase: () => void;
-  /** The user wants every folder of the tree opened. */
-  onExpandAll: () => void;
-  /** The user wants every folder of the tree collapsed. */
-  onCollapseAll: () => void;
+  /** Whether the vault holds folders that can be folded. */
+  foldable: boolean;
+  /** Whether every folder of the tree is collapsed. */
+  folded: boolean;
+  /** The user wants the tree folded or opened. */
+  onToggleFold: () => void;
 }
 
 /** The actions of the left sidebar. */
@@ -29,9 +32,12 @@ export function SidebarActions({
   onNewFolder,
   onNewCanvas,
   onNewBase,
-  onExpandAll,
-  onCollapseAll,
+  foldable,
+  folded,
+  onToggleFold,
 }: SidebarActionsProps) {
+  const foldTitle = folded ? "Развернуть" : "Свернуть";
+
   return (
     <div className="app-sidebar-actions">
       <button type="button" onClick={onNewNote} title="Новая заметка" aria-label="Новая заметка">
@@ -51,14 +57,13 @@ export function SidebarActions({
       >
         <Icon name="database" />
       </button>
-      <span className="app-sidebar-fold">
-        <button type="button" onClick={onExpandAll} title="Развернуть всё" aria-label="Развернуть всё">
-          <Icon name="expand-all" />
-        </button>
-        <button type="button" onClick={onCollapseAll} title="Свернуть всё" aria-label="Свернуть всё">
-          <Icon name="collapse-all" />
-        </button>
-      </span>
+      {foldable && (
+        <span className="app-sidebar-fold">
+          <button type="button" onClick={onToggleFold} title={foldTitle} aria-label={foldTitle}>
+            <Icon name={folded ? "expand-all" : "collapse-all"} />
+          </button>
+        </span>
+      )}
     </div>
   );
 }

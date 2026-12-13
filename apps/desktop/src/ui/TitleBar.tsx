@@ -31,7 +31,7 @@ export interface TitleBarProps {
   onSearch: () => void;
   /** Whether the left sidebar shows the bookmarks. */
   bookmarksActive: boolean;
-  /** The user wants to see the bookmarks. */
+  /** The user wants to see the bookmarks or to go back to the files. */
   onBookmarks: () => void;
   /** Whether the right sidebar is open. */
   rightOpen: boolean;

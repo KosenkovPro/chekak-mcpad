@@ -182,6 +182,20 @@ const DARK = {
           removed: "#7f1d1d",
           modified: "#78350f",
         },
+        // The syntax of the code inside a block of code: one hue for every
+        // kind of token, the rest of the code keeps the colour of the text.
+        syntax: {
+          keyword: "#fa99cd",
+          function: "#e0de71",
+          string: "#44cf6e",
+          number: "#e9973f",
+          // A comment is dimmer than the code around it and still readable:
+          // 3.82:1 on the background of the block.
+          comment: "#7d7d7d",
+          type: "#a882ff",
+          operator: "#53dfdd",
+          special: "#fb464c",
+        },
       },
       component: {
         tab: {
@@ -197,6 +211,8 @@ const DARK = {
         modal: { overlay: "#00000040", bg: "#1c1c1c", border: "#3f3f3f" },
         // The frame of a checkbox of a list, measured on the editor background.
         checkbox: { border: "#636363" },
+        // The background of a block of code.
+        code: { bg: "#232323" },
         mcp: {
           toolRead: "#38bdf8",
           toolWrite: "#f59e0b",
@@ -298,6 +314,18 @@ const LIGHT = {
           removed: "#fee2e2",
           modified: "#fef3c7",
         },
+        // The hues of the dark theme, darkened so that every token reaches
+        // 4.5:1 on the light background of the block of code.
+        syntax: {
+          keyword: "#c22d70",
+          function: "#8a6100",
+          string: "#0f7a36",
+          number: "#a84d07",
+          comment: "#6b7280",
+          type: "#6d28d9",
+          operator: "#0e7490",
+          special: "#b91c1c",
+        },
       },
       component: {
         tab: {
@@ -313,6 +341,7 @@ const LIGHT = {
         modal: { overlay: "#11182766", bg: "#ffffff", border: "#c9ced8" },
         // The frame of a checkbox of a list: not measured in the light theme.
         checkbox: { border: "#6b7280" },
+        code: { bg: "#eef0f4" },
         mcp: {
           toolRead: "#0284c7",
           toolWrite: "#d97706",
@@ -414,6 +443,17 @@ const HIGH_CONTRAST = {
           removed: "#990000",
           modified: "#704300",
         },
+        // The hues of the dark theme stand on black with a wide margin.
+        syntax: {
+          keyword: "#fa99cd",
+          function: "#e0de71",
+          string: "#44cf6e",
+          number: "#e9973f",
+          comment: "#9e9e9e",
+          type: "#a882ff",
+          operator: "#53dfdd",
+          special: "#ff4d4d",
+        },
       },
       component: {
         tab: {
@@ -429,6 +469,7 @@ const HIGH_CONTRAST = {
         modal: { overlay: "#000000b3", bg: "#0a0a0a", border: "#ffffff" },
         // The frame of a checkbox of a list: not measured in the high contrast theme.
         checkbox: { border: "#ffffff" },
+        code: { bg: "#000000" },
         mcp: {
           toolRead: "#7fb0ff",
           toolWrite: "#ffd94d",

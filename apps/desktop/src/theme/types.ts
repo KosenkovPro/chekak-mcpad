@@ -86,6 +86,17 @@ export interface DiffTokens {
   modified: string;
 }
 
+export interface SyntaxTokens {
+  keyword: string;
+  function: string;
+  string: string;
+  number: string;
+  comment: string;
+  type: string;
+  operator: string;
+  special: string;
+}
+
 export interface SemanticColorTokens {
   surface: SurfaceTokens;
   text: TextTokens;
@@ -95,6 +106,7 @@ export interface SemanticColorTokens {
   editor: EditorTokens;
   canvas: CanvasTokens;
   diff: DiffTokens;
+  syntax: SyntaxTokens;
 }
 
 export interface ColorTokens {

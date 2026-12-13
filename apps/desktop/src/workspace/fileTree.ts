@@ -88,3 +88,12 @@ export function folderPaths(entries: TreeEntry[]): string[] {
   }
   return paths;
 }
+
+/**
+ * Whether every folder of the tree is collapsed.
+ *
+ * A vault without folders has nothing to fold, so its tree is never folded.
+ */
+export function isTreeFolded(folders: string[], collapsed: Set<string>): boolean {
+  return folders.length > 0 && folders.every((path) => collapsed.has(path));
+}

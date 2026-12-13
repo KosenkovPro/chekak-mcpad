@@ -10,7 +10,27 @@ import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 
-/** The syntax highlighting of MCPad. */
+/** The colours of the tokens of the code, as the active theme defines them. */
+const SYNTAX = {
+  keyword: "var(--mcpad-color-semantic-syntax-keyword)",
+  function: "var(--mcpad-color-semantic-syntax-function)",
+  string: "var(--mcpad-color-semantic-syntax-string)",
+  number: "var(--mcpad-color-semantic-syntax-number)",
+  comment: "var(--mcpad-color-semantic-syntax-comment)",
+  type: "var(--mcpad-color-semantic-syntax-type)",
+  operator: "var(--mcpad-color-semantic-syntax-operator)",
+  special: "var(--mcpad-color-semantic-syntax-special)",
+};
+
+/**
+ * The syntax highlighting of MCPad.
+ *
+ * The Markdown of a note keeps the colours of its own pieces. A block of code
+ * is coloured the way the theme says: every kind of token has a hue of its
+ * own, the names of the variables and of the properties keep the colour of
+ * the text. The markers of the Markdown are no tokens of the code, so they
+ * keep the colour of the text as well.
+ */
 export const mcpadHighlightStyle = HighlightStyle.define([
   { tag: tags.heading, color: "var(--mcpad-color-semantic-text-primary)", fontWeight: "600" },
   { tag: tags.heading1, color: "var(--mcpad-color-semantic-text-primary)", fontWeight: "700" },
@@ -19,16 +39,55 @@ export const mcpadHighlightStyle = HighlightStyle.define([
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.link, color: "var(--mcpad-color-semantic-text-link)" },
   { tag: tags.url, color: "var(--mcpad-color-semantic-text-link)" },
-  { tag: tags.monospace, color: "var(--mcpad-color-semantic-text-code)" },
   { tag: tags.quote, color: "var(--mcpad-color-semantic-text-secondary)", fontStyle: "italic" },
   // The text of a list item is the text of the note: it keeps the colour of
   // the paragraph, in the preview and in the source.
-  { tag: tags.comment, color: "var(--mcpad-color-semantic-text-muted)", fontStyle: "italic" },
-  { tag: tags.keyword, color: "var(--mcpad-color-semantic-accent-default)" },
-  { tag: tags.string, color: "var(--mcpad-color-semantic-status-success)" },
-  { tag: tags.number, color: "var(--mcpad-color-semantic-status-warning)" },
-  { tag: tags.bool, color: "var(--mcpad-color-semantic-status-info)" },
-  { tag: tags.tagName, color: "var(--mcpad-color-semantic-status-danger)" },
+  { tag: tags.monospace, color: "var(--mcpad-color-semantic-text-code)" },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: SYNTAX.comment },
+  {
+    tag: [
+      tags.keyword,
+      tags.operatorKeyword,
+      tags.controlKeyword,
+      tags.definitionKeyword,
+      tags.moduleKeyword,
+      tags.modifier,
+      tags.self,
+    ],
+    color: SYNTAX.keyword,
+  },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: SYNTAX.function },
+  {
+    tag: [
+      tags.string,
+      tags.special(tags.string),
+      tags.docString,
+      tags.character,
+      tags.attributeValue,
+      tags.regexp,
+    ],
+    color: SYNTAX.string,
+  },
+  { tag: [tags.number, tags.integer, tags.float, tags.bool, tags.null, tags.atom], color: SYNTAX.number },
+  { tag: [tags.typeName, tags.className, tags.namespace], color: SYNTAX.type },
+  {
+    tag: [
+      tags.operator,
+      tags.derefOperator,
+      tags.arithmeticOperator,
+      tags.logicOperator,
+      tags.bitwiseOperator,
+      tags.compareOperator,
+      tags.updateOperator,
+      tags.typeOperator,
+      tags.controlOperator,
+    ],
+    color: SYNTAX.operator,
+  },
+  {
+    tag: [tags.tagName, tags.macroName, tags.escape, tags.annotation, tags.invalid],
+    color: SYNTAX.special,
+  },
 ]);
 
 /** The size of the letters of the editor, with the zoom already applied. */

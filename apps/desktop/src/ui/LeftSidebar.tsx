@@ -4,7 +4,7 @@
  * It holds the tree of the vault, the bookmarks and the tags. One mode is
  * shown at a time, so the sidebar always stays narrow. The search has a window
  * of its own: it answers with names and with lines, which a narrow column
- * cannot show. The header above the body and the row of the vault below it
+ * cannot show. The actions above the body and the row of the vault below it
  * belong to the shell; this component draws the mode the user is looking at.
  */
 
