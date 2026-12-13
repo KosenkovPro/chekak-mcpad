@@ -25,8 +25,24 @@ const dark = loadTheme("dark");
 
 test("the built-in set ships the icons the shell needs", () => {
   const names = builtinIconNames();
-  for (const required of ["file", "folder", "search", "settings", "mic", "canvas", "lock", "cloud"]) {
-    assert.ok(names.includes(required), `missing icon ${required}`);
+  const required = [
+    "file",
+    "folder",
+    "folder-plus",
+    "search",
+    "settings",
+    "mic",
+    "canvas",
+    "database",
+    "lock",
+    "cloud",
+    "new-note",
+    "expand-all",
+    "collapse-all",
+    "line-numbers",
+  ];
+  for (const name of required) {
+    assert.ok(names.includes(name), `missing icon ${name}`);
   }
 });
 

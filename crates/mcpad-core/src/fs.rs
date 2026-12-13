@@ -91,6 +91,32 @@ pub fn walk_files(root: &Path, skip: impl Fn(&Path) -> bool) -> Result<Vec<PathB
     Ok(files)
 }
 
+/// Recursively collects the directories below `root`, the root itself excluded.
+///
+/// `skip` is called for every directory; returning `true` keeps the directory
+/// and everything inside it out of the result. The result is sorted so callers
+/// get a stable order.
+pub fn walk_dirs(root: &Path, skip: impl Fn(&Path) -> bool) -> Result<Vec<PathBuf>> {
+    let mut dirs = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+
+    while let Some(dir) = stack.pop() {
+        let entries = fs::read_dir(&dir).map_err(|e| Error::io(&dir, e))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| Error::io(&dir, e))?;
+            let path = entry.path();
+            let meta = entry.metadata().map_err(|e| Error::io(&path, e))?;
+            if meta.is_dir() && !skip(&path) {
+                dirs.push(path.clone());
+                stack.push(path);
+            }
+        }
+    }
+
+    dirs.sort();
+    Ok(dirs)
+}
+
 /// Ensures a directory exists.
 pub fn ensure_dir(path: &Path) -> Result<()> {
     fs::create_dir_all(path).map_err(|e| Error::io(path, e))
@@ -147,5 +173,34 @@ mod tests {
 
         assert_eq!(files.len(), 1);
         assert!(files[0].ends_with("a.md"));
+    }
+
+    #[test]
+    fn walk_dirs_collects_empty_directories() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("notes/deep")).unwrap();
+        fs::create_dir_all(dir.path().join("empty")).unwrap();
+        fs::create_dir_all(dir.path().join(".mcpad/drafts")).unwrap();
+        fs::write(dir.path().join("notes/a.md"), b"a").unwrap();
+
+        let dirs = walk_dirs(dir.path(), |p| {
+            p.file_name()
+                .map(|n| n == std::ffi::OsStr::new(".mcpad"))
+                .unwrap_or(false)
+        })
+        .unwrap();
+
+        let names: Vec<_> = dirs
+            .iter()
+            .map(|path| {
+                path.strip_prefix(dir.path())
+                    .unwrap()
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/")
+            })
+            .collect();
+        assert_eq!(names, ["empty", "notes", "notes/deep"]);
     }
 }

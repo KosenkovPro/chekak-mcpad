@@ -4,12 +4,16 @@ import { listen } from "@tauri-apps/api/event";
 import type { ThemeDocument } from "../theme/types.ts";
 import type {
   Bridge,
+  DownloadedFile,
   McpStatus,
   OpenDocument,
   PendingWrite,
-  SearchHit,
+  RenameReport,
   SearchOptions,
+  SearchReport,
   SessionState,
+  UpdateProgress,
+  UpdateStatus,
   VaultFile,
 } from "./types.ts";
 
@@ -31,6 +35,18 @@ export const tauriBridge: Bridge = {
 
   async listFiles(): Promise<VaultFile[]> {
     return invoke<VaultFile[]>("list_files");
+  },
+
+  async listFolders(): Promise<string[]> {
+    return invoke<string[]>("list_folders");
+  },
+
+  async createFolder(path: string): Promise<void> {
+    await invoke("create_folder", { path });
+  },
+
+  async rename(from: string, to: string, updateLinks = true): Promise<RenameReport> {
+    return invoke<RenameReport>("rename_entry", { from, to, updateLinks });
   },
 
   async readFile(path: string): Promise<OpenDocument> {
@@ -55,10 +71,10 @@ export const tauriBridge: Bridge = {
     await invoke("convert_file", { path, encoding, lineEnding });
   },
 
-  async search(query: string, options: SearchOptions = {}): Promise<SearchHit[]> {
+  async search(query: string, options: SearchOptions = {}): Promise<SearchReport> {
     // The names of the fields are the ones of the Rust struct, therefore they
     // are written in snake case here.
-    return invoke<SearchHit[]>("search_files", {
+    return invoke<SearchReport>("search_vault", {
       query,
       options: {
         regex: options.regex ?? false,
@@ -116,6 +132,34 @@ export const tauriBridge: Bridge = {
 
   onMcpSettled(handler: (id: string) => void): () => void {
     return watch<string>("mcp://write-settled", handler);
+  },
+
+  async updateCheck(): Promise<UpdateStatus> {
+    return invoke<UpdateStatus>("update_check");
+  },
+
+  async updateStartupCheck(): Promise<UpdateStatus | null> {
+    return invoke<UpdateStatus | null>("update_startup_check");
+  },
+
+  async updateDownload(): Promise<DownloadedFile> {
+    return invoke<DownloadedFile>("update_download");
+  },
+
+  async updateCancelDownload(): Promise<void> {
+    await invoke("update_cancel_download");
+  },
+
+  async updateApply(): Promise<void> {
+    await invoke("update_apply");
+  },
+
+  async updateOpenPage(url: string): Promise<void> {
+    await invoke("update_open_page", { url });
+  },
+
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void {
+    return watch<UpdateProgress>("update://progress", handler);
   },
 
   async windowStartDragging(): Promise<void> {

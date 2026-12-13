@@ -20,16 +20,21 @@ export interface TreeEntry {
   children: TreeEntry[];
 }
 
-/** Builds the tree of the vault out of the flat list of its files. */
-export function buildTree(files: VaultFile[]): TreeEntry[] {
+/**
+ * Builds the tree of the vault out of the flat list of its files.
+ *
+ * `folders` names the folders that hold no file: a new folder is empty, and it
+ * has to stand in the tree from the moment it is created.
+ */
+export function buildTree(files: VaultFile[], folders: string[] = []): TreeEntry[] {
   const root: TreeEntry[] = [];
 
-  for (const file of files) {
-    const parts = file.path.split("/");
+  /** Walks down to the folder the parts name and returns its entries. */
+  const descend = (parts: string[]): TreeEntry[] => {
     let level = root;
     let prefix = "";
 
-    for (const part of parts.slice(0, -1)) {
+    for (const part of parts) {
       prefix = prefix.length > 0 ? `${prefix}/${part}` : part;
       let folder = level.find((entry) => entry.kind === "folder" && entry.name === part);
       if (!folder) {
@@ -39,7 +44,16 @@ export function buildTree(files: VaultFile[]): TreeEntry[] {
       level = folder.children;
     }
 
-    level.push({
+    return level;
+  };
+
+  for (const path of folders) {
+    descend(path.split("/").filter((part) => part.length > 0));
+  }
+
+  for (const file of files) {
+    const parts = file.path.split("/");
+    descend(parts.slice(0, -1)).push({
       name: parts[parts.length - 1],
       path: file.path,
       kind: file.kind,

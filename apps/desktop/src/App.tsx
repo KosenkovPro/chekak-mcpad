@@ -1,31 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 
+import { errorMessage } from "./bridge/errors.ts";
 import { bridge } from "./bridge/index.ts";
 import type {
   McpStatus,
   OpenDocument,
   PendingWrite,
-  SearchHit,
+  RenameReport,
+  SearchReport,
   SessionState,
+  UpdateStatus,
   VaultFile,
 } from "./bridge/index.ts";
 import { Editor } from "./editor/Editor.tsx";
 import type { CursorPosition, EditorHandle } from "./editor/Editor.tsx";
+import { readLineNumbers, saveLineNumbers } from "./editor/lineNumbers.ts";
 import type { EditorMode } from "./editor/livePreview.ts";
 import { readZoom, saveZoom } from "./editor/zoom.ts";
 import { Breadcrumbs } from "./ui/Breadcrumbs.tsx";
 import { CommandPalette } from "./ui/CommandPalette.tsx";
 import { GraphView } from "./ui/GraphView.tsx";
 import { LeftSidebar } from "./ui/LeftSidebar.tsx";
+import { Menu } from "./ui/Menu.tsx";
 import type { MenuItem } from "./ui/Menu.tsx";
 import { McpPanel } from "./ui/McpPanel.tsx";
 import { PaneTree } from "./ui/PaneTree.tsx";
-import { QuickSwitcher } from "./ui/QuickSwitcher.tsx";
 import { Ribbon } from "./ui/Ribbon.tsx";
 import { RightSidebar } from "./ui/RightSidebar.tsx";
+import { SearchWindow } from "./ui/SearchWindow.tsx";
+import { SidebarActions } from "./ui/SidebarActions.tsx";
 import { SidebarHeader } from "./ui/SidebarHeader.tsx";
 import { TabBar } from "./ui/TabBar.tsx";
 import { TitleBar } from "./ui/TitleBar.tsx";
+import { UpdateDialog } from "./ui/UpdateDialog.tsx";
 import { VaultRow } from "./ui/VaultRow.tsx";
 import { applyTheme } from "./theme/apply.ts";
 import {
@@ -37,12 +45,16 @@ import {
   localGraphPath,
 } from "./workspace/graphTabs.ts";
 import { buildTree, folderPaths } from "./workspace/fileTree.ts";
+import { kindOf } from "./workspace/kinds.ts";
 import {
   closePane,
   createWorkspace,
   findPane,
   firstLeaf,
+  keepOnlyPane,
   leaves,
+  mapTabs,
+  paneAfterClose,
   paneOfTab,
   pruneTree,
   restoreTree,
@@ -50,11 +62,13 @@ import {
   splitPane,
 } from "./workspace/layout.ts";
 import { noteName, parseHeadings, parseWikiLinks } from "./workspace/markdown.ts";
+import { parentFolder, uniquePath } from "./workspace/names.ts";
 import { groupHits, holdsLink, linkPattern } from "./workspace/query.ts";
+import { movedPath, movedTab, renamedPath } from "./workspace/rename.ts";
 import type { HitsByFile } from "./workspace/query.ts";
 import { scanTags } from "./workspace/scan.ts";
 import type { TagCount } from "./workspace/scan.ts";
-import { visibleFiles } from "./workspace/vaultFiles.ts";
+import { isHiddenPath, visibleFiles } from "./workspace/vaultFiles.ts";
 import type {
   Command,
   HistoryEntry,
@@ -79,13 +93,21 @@ const ENCODINGS = [
 
 const LINE_ENDINGS = ["LF", "CRLF"];
 
+/** The content of a new canvas: an empty board of the JSON Canvas format. */
+const CANVAS_TEMPLATE = '{\n  "nodes": [],\n  "edges": []\n}\n';
+
+/** The content of a new database: one empty table of the `.base` format. */
+const BASE_TEMPLATE = "views:\n  - type: table\n    name: Таблица\n";
+
 /** The commands the menu of the note offers, in the order they stand in. */
 const CRUMB_COMMANDS = [
   "save",
   "new-note",
+  "rename",
   "split-right",
   "split-down",
   "close-pane",
+  "close-other-panes",
   "graph",
   "local-graph",
 ];
@@ -133,16 +155,25 @@ function saveLayout(vault: string, layout: WorkspaceLayout): void {
   }
 }
 
-/** The kind of a file, when the vault does not tell it. */
-function kindOf(path: string): VaultFile["kind"] {
-  if (path.endsWith(".canvas")) return "canvas";
-  if (path.endsWith(".md")) return "note";
-  return "other";
-}
-
 /** The name of a tab: a note shows no extension, every other file keeps its own. */
 function tabName(path: string, kind: VaultFile["kind"]): string {
   return kind === "note" ? noteName(path) : (path.split("/").pop() ?? path);
+}
+
+/**
+ * Whether the key that was pressed is the given letter.
+ *
+ * A layout gives `key` a character of its own: the Russian one reports `ы`
+ * where the Latin one reports `s`. The shortcuts of the shell follow the place
+ * of the key on the keyboard, so they work whatever the layout is.
+ */
+function isLetter(event: KeyboardEvent, letter: string): boolean {
+  return event.code === `Key${letter.toUpperCase()}` || event.key.toLowerCase() === letter;
+}
+
+/** Whether the key that was pressed is the backslash, with or without Shift. */
+function isBackslash(event: KeyboardEvent): boolean {
+  return event.code === "Backslash" || event.key === "\\";
 }
 
 /** The application shell of MCPad. */
@@ -150,6 +181,7 @@ export function App() {
   // The vault and its files.
   const [vaultPath, setVaultPath] = useState("");
   const [files, setFiles] = useState<VaultFile[]>([]);
+  const [folders, setFolders] = useState<string[]>([]);
   const [documents, setDocuments] = useState<Record<string, OpenDocument>>({});
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
 
@@ -157,6 +189,19 @@ export function App() {
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [panes, setPanes] = useState<PaneNode>(() => createWorkspace());
   const [activePaneId, setActivePaneId] = useState<string>("");
+  /** The pane whose menu is open, and the place of the click that opened it. */
+  const [paneMenu, setPaneMenu] = useState<{ paneId: string; x: number; y: number } | null>(null);
+  /** The menu of the left sidebar, with the folder and the entry the user clicked on. */
+  const [sidebarMenu, setSidebarMenu] = useState<{
+    x: number;
+    y: number;
+    folder: string;
+    entry: string | null;
+  } | null>(null);
+  /** The entry of the tree whose name is being typed. */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  /** The line of a file the user picked in the search; the editor goes there. */
+  const [jump, setJump] = useState<{ path: string; line: number } | null>(null);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [leftMode, setLeftMode] = useState<LeftMode>("files");
   const [rightMode, setRightMode] = useState<RightMode>("outline");
@@ -166,13 +211,24 @@ export function App() {
   const [historyIndex, setHistoryIndex] = useState(-1);
 
   // The windows that open over the working space.
-  const [quickOpen, setQuickOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // The update of the application.
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [updateCheckOnOpen, setUpdateCheckOnOpen] = useState(true);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
 
   // The search and the scan of the vault.
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [regex, setRegex] = useState(false);
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [report, setReport] = useState<SearchReport>({ files: [], hits: [] });
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  /** Grows whenever the vault changes under an open search, so the search runs again. */
+  const [searchTick, setSearchTick] = useState(0);
   const [tags, setTags] = useState<TagCount[]>([]);
   const [backlinks, setBacklinks] = useState<HitsByFile>([]);
   const [mentions, setMentions] = useState<HitsByFile>([]);
@@ -188,6 +244,9 @@ export function App() {
 
   // The size of the letters of the editor.
   const [zoom, setZoom] = useState<number>(() => readZoom());
+
+  // Whether the lines of the editor are numbered.
+  const [lineNumbers, setLineNumbers] = useState<boolean>(() => readLineNumbers());
 
   // The rest of the shell.
   const [cursor, setCursor] = useState<CursorPosition>({
@@ -214,6 +273,11 @@ export function App() {
 
   const saveTimers = useRef<Record<string, number>>({});
   const draftTimers = useRef<Record<string, number>>({});
+  /**
+   * The name the editor of a document keeps when the path of the document
+   * changes: a renamed note is the same note, its caret and its history stay.
+   */
+  const editorKeys = useRef<Record<string, string>>({});
   const restored = useRef(false);
   const editors = useRef<Record<string, EditorHandle | null>>({});
   const gotoInput = useRef<HTMLInputElement | null>(null);
@@ -227,12 +291,13 @@ export function App() {
 
   const refreshFiles = useCallback(async () => {
     try {
-      const list = await bridge.listFiles();
+      const [list, folderList] = await Promise.all([bridge.listFiles(), bridge.listFolders()]);
       const visible = visibleFiles(list);
       setFiles(visible);
+      setFolders(folderList.filter((path) => !isHiddenPath(path)));
       return visible;
     } catch (error) {
-      setStatus(`Не удалось прочитать Vault: ${(error as Error).message}`);
+      setStatus(`Не удалось прочитать Vault: ${errorMessage(error)}`);
       return [] as VaultFile[];
     }
   }, []);
@@ -259,7 +324,7 @@ export function App() {
       const lineEnding = await bridge.writeFile(path, document.text, document.encoding, "LF", true);
       return { ...document, lineEnding };
     } catch (error) {
-      setStatus(`Не удалось привести строки к LF: ${(error as Error).message}`);
+      setStatus(`Не удалось привести строки к LF: ${errorMessage(error)}`);
       return document;
     }
   }, []);
@@ -373,13 +438,13 @@ export function App() {
             );
             setPanes((current) => setPaneTab(current, activeLeaf.id, initialFile));
           } catch (error) {
-            setStatus(`Не удалось открыть файл: ${(error as Error).message}`);
+            setStatus(`Не удалось открыть файл: ${errorMessage(error)}`);
           }
         }
 
         restored.current = true;
       } catch (error) {
-        setStatus(`Ошибка запуска: ${(error as Error).message}`);
+        setStatus(`Ошибка запуска: ${errorMessage(error)}`);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -446,6 +511,24 @@ export function App() {
     };
   }, []);
 
+  // The application asks the repository for a newer release when it starts.
+  useEffect(() => {
+    let alive = true;
+
+    void (async () => {
+      try {
+        const answer = await bridge.updateStartupCheck();
+        if (alive && answer) setUpdateStatus(answer);
+      } catch {
+        // A start without the network simply says nothing about updates.
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // The tags of the vault are looked for in the background.
   useEffect(() => {
     let alive = true;
@@ -483,11 +566,11 @@ export function App() {
           ]);
           if (!alive) return;
 
-          const linked = new Set(links.map((hit) => `${hit.path}:${hit.line}`));
-          setBacklinks(groupHits(links));
+          const linked = new Set(links.hits.map((hit) => `${hit.path}:${hit.line}`));
+          setBacklinks(groupHits(links.hits));
           setMentions(
             groupHits(
-              plain.filter(
+              plain.hits.filter(
                 (hit) => !linked.has(`${hit.path}:${hit.line}`) && !holdsLink(hit.text, name),
               ),
             ),
@@ -525,6 +608,7 @@ export function App() {
     [pushHistory],
   );
 
+  /** Opens a file in a pane; `false` means the file could not be read. */
   const openFile = useCallback(
     async (path: string, paneId?: string) => {
       try {
@@ -550,8 +634,10 @@ export function App() {
         const target = paneId ?? activePaneId;
         show(path, target);
         setStatus(`${path} · ${document.encoding} · ${document.lineEnding}`);
+        return true;
       } catch (error) {
-        setStatus(`Не удалось открыть: ${(error as Error).message}`);
+        setStatus(`Не удалось открыть: ${errorMessage(error)}`);
+        return false;
       }
     },
     [activePaneId, files, show, withNoteLineEndings],
@@ -648,14 +734,38 @@ export function App() {
     [activePaneId, activeTabId, panes],
   );
 
+  /** Closes a pane; the pane that takes its place becomes the working one. */
+  const closePaneById = useCallback(
+    (paneId: string) => {
+      const next = closePane(panes, paneId);
+      if (!next) return;
+      setPanes(next);
+      setActivePaneId(paneAfterClose(panes, paneId, activePaneId));
+    },
+    [activePaneId, panes],
+  );
+
   /** Closes the pane the user works in. */
   const closeActivePane = useCallback(() => {
-    if (!activePaneId) return;
-    const next = closePane(panes, activePaneId);
-    if (!next) return;
-    setPanes(next);
-    setActivePaneId(firstLeaf(next).id);
-  }, [activePaneId, panes]);
+    closePaneById(activePaneId);
+  }, [activePaneId, closePaneById]);
+
+  /** Closes every pane but the given one, which becomes the working pane. */
+  const keepOnlyPaneById = useCallback(
+    (paneId: string) => {
+      const kept = keepOnlyPane(panes, paneId);
+      if (!kept) return;
+      setPanes(kept);
+      setActivePaneId(kept.id);
+      setStatus("Закрыты все панели, кроме текущей");
+    },
+    [panes],
+  );
+
+  /** Closes every pane but the one the user works in. */
+  const closeOtherPanes = useCallback(() => {
+    keepOnlyPaneById(activePaneId);
+  }, [activePaneId, keepOnlyPaneById]);
 
   /** Marks a note or lets it go. */
   const toggleBookmark = useCallback((path: string) => {
@@ -664,16 +774,30 @@ export function App() {
     );
   }, []);
 
-  /** Creates a note with the given name. */
+  /** Whether a path of the vault is taken by a file or by a folder. */
+  const pathTaken = useCallback(
+    (path: string) =>
+      files.some((file) => file.path === path) ||
+      folders.some((folder) => folder === path || folder.startsWith(`${path}/`)),
+    [files, folders],
+  );
+
+  /** Opens the folder a new entry was created in, so the user sees the entry. */
+  const revealFolder = useCallback((folder: string) => {
+    if (folder.length === 0) return;
+    setCollapsed((current) => {
+      if (!current.has(folder)) return current;
+      const next = new Set(current);
+      next.delete(folder);
+      return next;
+    });
+  }, []);
+
+  /** Creates a note with the given name in the given folder. */
   const newNote = useCallback(
-    async (name?: string) => {
+    async (name?: string, folder = "") => {
       const title = name?.trim() || "Без названия";
-      let path = `${title}.md`;
-      let counter = 1;
-      while (files.some((file) => file.path === path)) {
-        counter += 1;
-        path = `${title} ${counter}.md`;
-      }
+      const path = uniquePath(folder, title, ".md", pathTaken);
 
       try {
         await bridge.writeFile(path, `# ${title}\n\n`, "UTF-8", "LF", true);
@@ -681,50 +805,139 @@ export function App() {
         await openFile(path);
         setStatus(`Создана заметка: ${path}`);
       } catch (error) {
-        setStatus(`Не удалось создать заметку: ${(error as Error).message}`);
+        setStatus(`Не удалось создать заметку: ${errorMessage(error)}`);
       }
     },
-    [files, openFile, refreshFiles],
+    [openFile, pathTaken, refreshFiles],
   );
 
-  /** Searches the whole vault. */
-  const runSearch = useCallback(async () => {
-    const text = query.trim();
-    if (text.length === 0) return;
+  /** Creates a folder in the given folder. */
+  const newFolder = useCallback(
+    async (folder = "") => {
+      const path = uniquePath(folder, "Новая папка", "", pathTaken);
 
-    setSearching(true);
-    try {
-      const found = await bridge.search(text, { maxResults: 200 });
-      setHits(found);
-      setStatus(`Найдено: ${found.length}`);
-    } catch (error) {
-      setStatus(`Не удалось найти: ${(error as Error).message}`);
-    } finally {
+      try {
+        await bridge.createFolder(path);
+        await refreshFiles();
+        revealFolder(folder);
+        setStatus(`Создана папка: ${path}`);
+      } catch (error) {
+        setStatus(`Не удалось создать папку: ${errorMessage(error)}`);
+      }
+    },
+    [pathTaken, refreshFiles, revealFolder],
+  );
+
+  /** Creates a canvas in the given folder and opens it. */
+  const newCanvas = useCallback(
+    async (folder = "") => {
+      const path = uniquePath(folder, "Без названия", ".canvas", pathTaken);
+
+      try {
+        await bridge.writeFile(path, CANVAS_TEMPLATE, "UTF-8", "LF", true);
+        await refreshFiles();
+        await openFile(path);
+        setStatus(`Создан холст: ${path}`);
+      } catch (error) {
+        setStatus(`Не удалось создать холст: ${errorMessage(error)}`);
+      }
+    },
+    [openFile, pathTaken, refreshFiles],
+  );
+
+  /** Creates a database in the given folder and opens it. */
+  const newBase = useCallback(
+    async (folder = "") => {
+      const path = uniquePath(folder, "Без названия", ".base", pathTaken);
+
+      try {
+        await bridge.writeFile(path, BASE_TEMPLATE, "UTF-8", "LF", true);
+        await refreshFiles();
+        await openFile(path);
+        setStatus(`Создана база данных: ${path}`);
+      } catch (error) {
+        setStatus(`Не удалось создать базу данных: ${errorMessage(error)}`);
+      }
+    },
+    [openFile, pathTaken, refreshFiles],
+  );
+
+  // The search answers a moment after the last keystroke, so typing stays smooth.
+  useEffect(() => {
+    if (!searchOpen) return;
+
+    const text = query.trim();
+    if (text.length === 0) {
+      setReport({ files: [], hits: [] });
+      setSearchError("");
       setSearching(false);
+      return;
     }
-  }, [query]);
+
+    let alive = true;
+    setSearching(true);
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const found = await bridge.search(text, { regex, caseSensitive, maxResults: 200 });
+          if (!alive) return;
+          setReport(found);
+          setSearchError("");
+          setStatus(`Найдено: файлов ${found.files.length}, совпадений ${found.hits.length}`);
+        } catch (error) {
+          if (!alive) return;
+          const message = errorMessage(error);
+          setReport({ files: [], hits: [] });
+          setSearchError(
+            message.includes("invalid regular expression")
+              ? "Неверное регулярное выражение"
+              : message,
+          );
+          setStatus(`Не удалось найти: ${message}`);
+        } finally {
+          if (alive) setSearching(false);
+        }
+      })();
+    }, 200);
+
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [caseSensitive, query, regex, searchOpen, searchTick]);
 
   /** Looks for the notes that carry a tag. */
-  const searchTag = useCallback(async (tag: string) => {
-    const text = `#${tag}`;
-    setQuery(text);
-    setLeftMode("search");
-    setLeftOpen(true);
-    setSearching(true);
-    try {
-      const found = await bridge.search(text, { maxResults: 200 });
-      setHits(found);
-      setStatus(`Найдено по тегу ${tag}: ${found.length}`);
-    } catch (error) {
-      setStatus(`Не удалось найти: ${(error as Error).message}`);
-    } finally {
-      setSearching(false);
-    }
+  const searchTag = useCallback((tag: string) => {
+    setRegex(false);
+    setQuery(`#${tag}`);
+    setSearchOpen(true);
   }, []);
 
-  /** Saves a file and drops its draft. */
+  /** Opens a file the search answered with, at the line it named. */
+  const openHit = useCallback(
+    async (path: string, line?: number) => {
+      setSearchOpen(false);
+      if (line === undefined) {
+        await openFile(path);
+        return;
+      }
+      setJump({ path, line });
+      if (!(await openFile(path))) setJump(null);
+    },
+    [openFile],
+  );
+
+  // The editor goes to the line of a hit once the document stands in front of the user.
+  useEffect(() => {
+    if (!jump || activeTabId !== jump.path) return;
+    editors.current[activePaneId]?.gotoLine(jump.line);
+    setJump(null);
+  }, [activePaneId, activeTabId, jump]);
+
+  /** Saves a file and drops its draft; `false` means the file was not written. */
   const persist = useCallback(
-    async (path: string, text: string) => {
+    async (path: string, text: string): Promise<boolean> => {
       const document = documents[path];
       try {
         const lineEnding = await bridge.writeFile(
@@ -743,8 +956,10 @@ export function App() {
           current[path] ? { ...current, [path]: { ...current[path], lineEnding } } : current,
         );
         setStatus(`Сохранено: ${path}`);
+        return true;
       } catch (error) {
-        setStatus(`Не удалось сохранить: ${(error as Error).message}`);
+        setStatus(`Не удалось сохранить: ${errorMessage(error)}`);
+        return false;
       }
     },
     [documents],
@@ -765,7 +980,7 @@ export function App() {
       setDocuments((current) => ({ ...current, [path]: document }));
       setStatus(`Файл загружен целиком: ${path}`);
     } catch (error) {
-      setStatus(`Не удалось загрузить файл: ${(error as Error).message}`);
+      setStatus(`Не удалось загрузить файл: ${errorMessage(error)}`);
     }
   }, []);
 
@@ -802,7 +1017,7 @@ export function App() {
       setThemeName(name);
       setStatus(`Тема: ${name}`);
     } catch (error) {
-      setStatus(`Тема не найдена: ${(error as Error).message}`);
+      setStatus(`Тема не найдена: ${errorMessage(error)}`);
     }
   }, []);
 
@@ -814,7 +1029,7 @@ export function App() {
         setDocuments((current) => ({ ...current, [path]: document }));
         setStatus(`Конвертировано: ${path} → ${document.encoding} / ${document.lineEnding}`);
       } catch (error) {
-        setStatus(`Не удалось конвертировать: ${(error as Error).message}`);
+        setStatus(`Не удалось конвертировать: ${errorMessage(error)}`);
       }
     },
     [],
@@ -829,7 +1044,7 @@ export function App() {
         await refreshFiles();
         setStatus(`Vault открыт: ${path}`);
       } catch (error) {
-        setStatus(`Не удалось открыть Vault: ${(error as Error).message}`);
+        setStatus(`Не удалось открыть Vault: ${errorMessage(error)}`);
       }
     },
     [refreshFiles],
@@ -853,8 +1068,206 @@ export function App() {
 
   /** Collapses every folder of the tree. */
   const collapseAll = useCallback(() => {
-    setCollapsed(new Set(folderPaths(buildTree(files))));
-  }, [files]);
+    setCollapsed(new Set(folderPaths(buildTree(files, folders))));
+  }, [files, folders]);
+
+  /** Opens every folder of the tree. */
+  const expandAll = useCallback(() => {
+    setCollapsed(new Set());
+  }, []);
+
+  /** Shows the numbers of the lines of the editor or hides them. */
+  const toggleLineNumbers = useCallback(() => {
+    setLineNumbers((current) => !current);
+  }, []);
+
+  /** Opens the window of the update and asks the repository for a new release. */
+  const openUpdateCheck = useCallback(() => {
+    setUpdateCheckOnOpen(true);
+    setUpdateOpen(true);
+  }, []);
+
+  /** Opens the window of the update on the release the start has found. */
+  const openUpdateDetails = useCallback(() => {
+    setUpdateCheckOnOpen(false);
+    setUpdateOpen(true);
+  }, []);
+
+  /**
+   * Writes the notes that are not saved and replaces the application.
+   *
+   * The application leaves while the helper moves the new file into its place
+   * and starts it again.
+   */
+  const applyUpdate = useCallback(async () => {
+    for (const path of Object.keys(dirty)) {
+      if (!dirty[path]) continue;
+      const document = documents[path];
+      if (!document) continue;
+
+      window.clearTimeout(saveTimers.current[path]);
+      window.clearTimeout(draftTimers.current[path]);
+      delete saveTimers.current[path];
+      delete draftTimers.current[path];
+
+      if (!(await persist(path, document.text))) {
+        throw new Error("Не удалось сохранить заметку, обновление отменено");
+      }
+    }
+    await bridge.updateApply();
+  }, [dirty, documents, persist]);
+
+  // The choice of the numbers of the lines belongs to the application, so it is
+  // kept for the next run.
+  useEffect(() => {
+    saveLineNumbers(lineNumbers);
+  }, [lineNumbers]);
+
+  /** Opens the name of an entry for editing, in the tree of the left sidebar. */
+  const startRename = useCallback(
+    (path: string) => {
+      setSidebarMenu(null);
+      showLeftMode("files");
+      // The folder that holds the entry has to be open, or the field is hidden.
+      revealFolder(parentFolder(path));
+      setRenaming(path);
+    },
+    [revealFolder, showLeftMode],
+  );
+
+  /** Lets the old name of the entry stand. */
+  const cancelRename = useCallback(() => {
+    setRenaming(null);
+  }, []);
+
+  /** Renames an entry and moves everything of the shell that remembers its path. */
+  const commitRename = useCallback(
+    async (from: string, typed: string) => {
+      setRenaming(null);
+
+      const note = kindOf(from) === "note" && !folders.includes(from);
+      const answer = renamedPath(from, typed, note);
+      if (!answer.ok) {
+        setStatus(answer.error);
+        return;
+      }
+
+      const to = answer.path;
+      if (to === from) return;
+
+      // The name is checked here to answer at once; the vault refuses a taken
+      // name as well. A name that differs by the letter case alone is free.
+      if (to.toLowerCase() !== from.toLowerCase() && pathTaken(to)) {
+        setStatus(`Имя занято: ${to}`);
+        return;
+      }
+
+      // The notes that are open and unsaved are written first: the links of a
+      // note are rewritten on disk, and the disk has to hold what the user sees.
+      for (const path of Object.keys(dirty)) {
+        if (!dirty[path]) continue;
+        const document = documents[path];
+        if (!document) continue;
+
+        window.clearTimeout(saveTimers.current[path]);
+        window.clearTimeout(draftTimers.current[path]);
+        delete saveTimers.current[path];
+        delete draftTimers.current[path];
+
+        if (!(await persist(path, document.text))) {
+          setStatus("Не удалось сохранить заметку, переименование отменено");
+          return;
+        }
+      }
+
+      let report: RenameReport;
+      try {
+        report = await bridge.rename(from, to, true);
+      } catch (error) {
+        setStatus(`Не удалось переименовать: ${errorMessage(error)}`);
+        return;
+      }
+
+      const move = (path: string): string => movedPath(path, from, to);
+      const moveTab = (id: string): string => movedTab(id, from, to);
+
+      setTabs((current) =>
+        current.map((tab) => {
+          const id = moveTab(tab.id);
+          if (id === tab.id) return tab;
+          return { ...tab, id, name: tab.view ? tab.name : tabName(id, tab.kind) };
+        }),
+      );
+      setDocuments((current) => {
+        const next: Record<string, OpenDocument> = {};
+        for (const [path, document] of Object.entries(current)) {
+          const moved = move(path);
+          next[moved] = moved === path ? document : { ...document, path: moved };
+        }
+        return next;
+      });
+      setDirty((current) => {
+        const next: Record<string, boolean> = {};
+        for (const [path, flag] of Object.entries(current)) next[move(path)] = flag;
+        return next;
+      });
+      setPanes((current) => mapTabs(current, moveTab));
+      setBookmarks((current) => current.map(move));
+      setCollapsed((current) => new Set([...current].map(move)));
+      setHistory((current) => current.map((entry) => ({ ...entry, tabId: moveTab(entry.tabId) })));
+      setFocusFile((current) => (current === null ? null : move(current)));
+
+      // The editor of a document keeps its caret and its history: the note is
+      // the same one under another name.
+      const keys: Record<string, string> = {};
+      for (const [path, key] of Object.entries(editorKeys.current)) keys[move(path)] = key;
+      editorKeys.current = keys;
+
+      // The notes whose links were rewritten show the new text.
+      for (const path of report.updated) {
+        try {
+          const document = await bridge.readFile(path);
+          setDocuments((current) => (current[path] ? { ...current, [path]: document } : current));
+        } catch {
+          // A note that cannot be read keeps the text it has.
+        }
+      }
+
+      await refreshFiles();
+      setSearchTick((current) => current + 1);
+
+      if (report.failed.length > 0) {
+        setStatus(`Переименовано: ${to}; не удалось обновить ссылки в: ${report.failed.join(", ")}`);
+        return;
+      }
+      const links =
+        report.links === 0
+          ? ""
+          : `, ссылок обновлено: ${report.links} в ${report.updated.length} заметках`;
+      setStatus(`Переименовано: ${to}${links}`);
+    },
+    [dirty, documents, folders, pathTaken, persist, refreshFiles],
+  );
+
+  /** Opens the menu of the left sidebar where the user clicked. */
+  const openSidebarMenu = useCallback((event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement | null;
+    // A field of the sidebar keeps the menu of the system.
+    if (target?.closest("input, textarea, select")) return;
+    event.preventDefault();
+
+    // The menu creates its entries in the folder the user clicked on; a click
+    // on an empty place creates them in the root of the vault. An entry the
+    // user clicked on can be renamed.
+    const row = target?.closest("[data-folder]") as HTMLElement | null;
+    const entry = target?.closest("[data-entry]") as HTMLElement | null;
+    setSidebarMenu({
+      x: Math.min(event.clientX, window.innerWidth - 240),
+      y: Math.min(event.clientY, window.innerHeight - 180),
+      folder: row?.dataset.folder ?? "",
+      entry: entry?.dataset.entry ?? null,
+    });
+  }, []);
 
   /** Goes one step back in the history of the navigation. */
   const goBack = useCallback(() => {
@@ -905,7 +1318,7 @@ export function App() {
             : `Изменение отклонено: ${request?.path ?? id}`,
         );
       } catch (error) {
-        setStatus(`Не удалось ответить на запрос: ${(error as Error).message}`);
+        setStatus(`Не удалось ответить на запрос: ${errorMessage(error)}`);
       }
     },
     [dirty, mcpWrites, refreshFiles, tabs],
@@ -922,34 +1335,39 @@ export function App() {
   // The shortcuts of the working space.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // The search window answers to its own keys while it is open, and so
+      // does the field that takes a new name.
+      if (searchOpen || renaming) return;
       const ctrl = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
 
-      if (ctrl && key === "o") {
+      if (ctrl && isLetter(event, "o")) {
         event.preventDefault();
-        setQuickOpen(true);
-      } else if (ctrl && key === "p") {
+        setSearchOpen(true);
+      } else if (ctrl && event.shiftKey && isLetter(event, "f")) {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (ctrl && isLetter(event, "p")) {
         event.preventDefault();
         setPaletteOpen(true);
-      } else if (ctrl && key === "b") {
+      } else if (ctrl && isLetter(event, "b")) {
         event.preventDefault();
         setLeftOpen((current) => !current);
-      } else if (ctrl && key === "f") {
+      } else if (ctrl && isLetter(event, "f")) {
         event.preventDefault();
         editors.current[activePaneId]?.openSearch();
-      } else if (ctrl && key === "j") {
+      } else if (ctrl && isLetter(event, "j")) {
         event.preventDefault();
         setRightOpen((current) => !current);
-      } else if (ctrl && key === "s") {
+      } else if (ctrl && isLetter(event, "s")) {
         event.preventDefault();
         saveActive();
-      } else if (ctrl && key === "e") {
+      } else if (ctrl && isLetter(event, "e")) {
         event.preventDefault();
         toggleEditorMode();
-      } else if (ctrl && event.shiftKey && key === "g") {
+      } else if (ctrl && event.shiftKey && isLetter(event, "g")) {
         event.preventDefault();
         openGraph("global");
-      } else if (ctrl && event.key === "\\") {
+      } else if (ctrl && isBackslash(event)) {
         event.preventDefault();
         splitActive(event.shiftKey ? "rows" : "columns");
       } else if (event.altKey && event.key === "ArrowLeft") {
@@ -958,33 +1376,101 @@ export function App() {
       } else if (event.altKey && event.key === "ArrowRight") {
         event.preventDefault();
         goForward();
+      } else if (event.key === "F2") {
+        event.preventDefault();
+        // A field of the shell keeps the key: F2 belongs to the note that is
+        // in front of the user.
+        const target = event.target;
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+        if (activeTabId && !isGraphTab(activeTabId)) startRename(activeTabId);
       }
     };
 
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [activePaneId, goBack, goForward, openGraph, saveActive, splitActive, toggleEditorMode]);
+  }, [
+    activePaneId,
+    activeTabId,
+    goBack,
+    goForward,
+    openGraph,
+    renaming,
+    saveActive,
+    searchOpen,
+    splitActive,
+    startRename,
+    toggleEditorMode,
+  ]);
 
   /** The actions of the command palette. */
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [
-      { id: "quick", title: "Быстрый переход к заметке", group: "Файл", run: () => setQuickOpen(true) },
       { id: "new-note", title: "Новая заметка", group: "Файл", run: () => void newNote() },
+      { id: "new-folder", title: "Новая папка", group: "Файл", run: () => void newFolder() },
+      { id: "new-canvas", title: "Новый холст", group: "Файл", run: () => void newCanvas() },
+      {
+        id: "new-base",
+        title: "Создать базу данных",
+        group: "Файл",
+        run: () => void newBase(),
+      },
       { id: "save", title: "Сохранить заметку", group: "Файл", run: () => saveActive() },
       {
-        id: "search",
-        title: "Поиск по заметкам",
+        id: "rename",
+        title: "Переименовать заметку",
         group: "Файл",
-        run: () => showLeftMode("search"),
+        run: () => {
+          if (!activeTabId || isGraphTab(activeTabId)) {
+            setStatus("Переименование доступно для открытой заметки");
+            return;
+          }
+          startRename(activeTabId);
+        },
+      },
+      {
+        id: "search",
+        title: "Поиск по заметкам и файлам",
+        group: "Файл",
+        run: () => setSearchOpen(true),
       },
       { id: "split-right", title: "Разделить панель вправо", group: "Вид", run: () => splitActive("columns") },
       { id: "split-down", title: "Разделить панель вниз", group: "Вид", run: () => splitActive("rows") },
       { id: "close-pane", title: "Закрыть панель", group: "Вид", run: () => closeActivePane() },
       {
+        id: "close-other-panes",
+        title: "Закрыть все панели",
+        group: "Вид",
+        run: () => closeOtherPanes(),
+      },
+      {
         id: "editor-mode",
         title: "Режим редактора: предпросмотр или исходный текст",
         group: "Вид",
         run: () => toggleEditorMode(),
+      },
+      {
+        id: "line-numbers",
+        title: "Нумерация строк: показать или скрыть",
+        group: "Вид",
+        run: () => toggleLineNumbers(),
+      },
+      {
+        id: "expand-all",
+        title: "Развернуть всё",
+        group: "Вид",
+        run: () => {
+          showLeftMode("files");
+          expandAll();
+        },
+      },
+      {
+        id: "collapse-all",
+        title: "Свернуть всё",
+        group: "Вид",
+        run: () => {
+          showLeftMode("files");
+          collapseAll();
+        },
       },
       {
         id: "toggle-left",
@@ -1018,6 +1504,12 @@ export function App() {
       },
       { id: "back", title: "Назад по истории", group: "Навигация", run: () => goBack() },
       { id: "forward", title: "Вперёд по истории", group: "Навигация", run: () => goForward() },
+      {
+        id: "check-updates",
+        title: "Проверить обновления",
+        group: "Справка",
+        run: () => openUpdateCheck(),
+      },
     ];
 
     for (const name of themeNames) {
@@ -1033,16 +1525,25 @@ export function App() {
   }, [
     activeTabId,
     closeActivePane,
+    closeOtherPanes,
+    collapseAll,
+    expandAll,
     goBack,
     goForward,
+    newBase,
+    newCanvas,
+    newFolder,
     newNote,
     openGraph,
+    openUpdateCheck,
     saveActive,
     selectTheme,
     showLeftMode,
     splitActive,
+    startRename,
     themeNames,
     toggleEditorMode,
+    toggleLineNumbers,
   ]);
 
   /** The actions the menu of the note offers. */
@@ -1053,6 +1554,41 @@ export function App() {
         .map((command) => ({ id: command.id, title: command.title, run: command.run })),
     [commands],
   );
+
+  /** The actions of the menu of the left sidebar, in the folder that was clicked on. */
+  const sidebarItems = useMemo<MenuItem[]>(() => {
+    const entry = sidebarMenu?.entry ?? null;
+    const folder = sidebarMenu?.folder ?? "";
+    return [
+      ...(entry
+        ? [{ id: "rename", title: "Переименовать", icon: "edit", run: () => startRename(entry) }]
+        : []),
+      {
+        id: "new-note",
+        title: "Новая заметка",
+        icon: "new-note",
+        run: () => void newNote(undefined, folder),
+      },
+      {
+        id: "new-folder",
+        title: "Новая папка",
+        icon: "folder-plus",
+        run: () => void newFolder(folder),
+      },
+      {
+        id: "new-canvas",
+        title: "Новый холст",
+        icon: "canvas",
+        run: () => void newCanvas(folder),
+      },
+      {
+        id: "new-base",
+        title: "Создать базу данных",
+        icon: "database",
+        run: () => void newBase(folder),
+      },
+    ];
+  }, [newBase, newCanvas, newFolder, newNote, sidebarMenu, startRename]);
 
   /** Shows the document of a pane. */
   const renderLeaf = useCallback(
@@ -1094,7 +1630,7 @@ export function App() {
               editors.current[pane.id] = handle;
             }}
             value={document.text}
-            documentKey={document.path}
+            documentKey={editorKeys.current[document.path] ?? document.path}
             title={tabName(document.path, kindOf(document.path))}
             readOnly={document.large}
             onChange={(text) => change(document.path, text)}
@@ -1103,12 +1639,39 @@ export function App() {
             onRequestGotoLine={() => gotoInput.current?.focus()}
             zoom={zoom}
             onZoomChange={changeZoom}
+            lineNumbers={lineNumbers}
           />
         </>
       );
     },
-    [activePaneId, change, changeZoom, documents, files, loadFull, openFile, searchTag, vaultPath, zoom],
+    [
+      activePaneId,
+      change,
+      changeZoom,
+      documents,
+      files,
+      lineNumbers,
+      loadFull,
+      openFile,
+      searchTag,
+      vaultPath,
+      zoom,
+    ],
   );
+
+  /** The name of the document a pane shows in its title. */
+  const paneTitle = useCallback(
+    (pane: { id: string; tabId: string | null }) => {
+      if (!pane.tabId) return "Панель свободна";
+      if (pane.tabId === GRAPH_TAB) return GRAPH_TAB_NAME;
+      if (isGraphTab(pane.tabId)) return LOCAL_GRAPH_NAME;
+      return tabs.find((tab) => tab.id === pane.tabId)?.name ?? tabName(pane.tabId, kindOf(pane.tabId));
+    },
+    [tabs],
+  );
+
+  /** Whether the working space is split, so that every pane carries a title. */
+  const split = useMemo(() => leaves(panes).length > 1, [panes]);
 
   const ordered = useMemo(
     () => [...tabs.filter((tab) => tab.pinned), ...tabs.filter((tab) => !tab.pinned)],
@@ -1118,6 +1681,10 @@ export function App() {
   /** The document the breadcrumbs name. */
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
 
+  /** The release the start has found, as long as the user has not hidden it. */
+  const updateNotice =
+    !updateDismissed && updateStatus?.state === "available" ? updateStatus : null;
+
   return (
     <div className={`app${bridge.kind === "browser" ? " is-browser" : ""}`}>
       <TitleBar
@@ -1125,8 +1692,8 @@ export function App() {
         onToggleLeft={() => setLeftOpen((current) => !current)}
         vaultEditing={vaultEditing}
         onToggleVault={() => setVaultEditing((current) => !current)}
-        searchActive={leftOpen && leftMode === "search"}
-        onSearch={() => showLeftMode("search")}
+        searchActive={searchOpen}
+        onSearch={() => setSearchOpen(true)}
         bookmarksActive={leftOpen && leftMode === "bookmarks"}
         onBookmarks={() => showLeftMode("bookmarks")}
         rightOpen={rightOpen}
@@ -1146,7 +1713,7 @@ export function App() {
 
       <div className="app-body">
         <Ribbon
-          onQuickOpen={() => setQuickOpen(true)}
+          onSearch={() => setSearchOpen(true)}
           onGraph={() => openGraph("global")}
           onMcp={() => setMcpOpen((current) => !current)}
           onSplitColumns={() => splitActive("columns")}
@@ -1154,31 +1721,36 @@ export function App() {
         />
 
         {leftOpen && (
-          <aside className="app-sidebar app-sidebar-left">
+          <aside className="app-sidebar app-sidebar-left" onContextMenu={openSidebarMenu}>
+            <SidebarActions
+              onNewNote={() => void newNote()}
+              onNewFolder={() => void newFolder()}
+              onNewCanvas={() => void newCanvas()}
+              onNewBase={() => void newBase()}
+              onExpandAll={expandAll}
+              onCollapseAll={collapseAll}
+            />
             <SidebarHeader
               mode={leftMode}
-              onNew={() => void newNote()}
               onFiles={() => setLeftMode("files")}
               onTags={() => setLeftMode("tags")}
-              onCollapseAll={collapseAll}
               onHide={() => setLeftOpen(false)}
             />
             <LeftSidebar
               mode={leftMode}
               files={files}
+              folders={folders}
               activePath={activeTabId}
               onOpen={(path) => void openFile(path)}
-              query={query}
-              onQueryChange={setQuery}
-              hits={hits}
-              searching={searching}
-              onSearch={() => void runSearch()}
               bookmarks={bookmarks}
               onToggleBookmark={toggleBookmark}
               tags={tags}
               onTag={(tag) => void searchTag(tag)}
               collapsed={collapsed}
               onToggleCollapse={toggleCollapse}
+              renaming={renaming}
+              onRename={(path, name) => void commitRename(path, name)}
+              onRenameCancel={cancelRename}
             />
             <VaultRow
               vaultPath={vaultPath}
@@ -1202,9 +1774,25 @@ export function App() {
             onForward={goForward}
             sourceMode={editorMode === "source"}
             onToggleMode={toggleEditorMode}
+            lineNumbers={lineNumbers}
+            onToggleLineNumbers={toggleLineNumbers}
             menu={crumbMenu}
             onOpenPalette={() => setPaletteOpen(true)}
           />
+
+          {updateNotice && (
+            <div className="app-update-notice">
+              <span>Доступно обновление MCPad {updateNotice.version}</span>
+              <span className="app-update-notice-actions">
+                <button type="button" onClick={openUpdateDetails}>
+                  Подробнее
+                </button>
+                <button type="button" onClick={() => setUpdateDismissed(true)}>
+                  Скрыть
+                </button>
+              </span>
+            </div>
+          )}
 
           <section className="app-editor">
             <PaneTree
@@ -1212,6 +1800,19 @@ export function App() {
               activePaneId={activePaneId}
               renderLeaf={renderLeaf}
               onFocus={setActivePaneId}
+              split={split}
+              paneTitle={paneTitle}
+              onClose={closePaneById}
+              onMenu={
+                split
+                  ? (paneId, x, y) =>
+                      setPaneMenu({
+                        paneId,
+                        x: Math.min(x, window.innerWidth - 240),
+                        y: Math.min(y, window.innerHeight - 80),
+                      })
+                  : undefined
+              }
             />
           </section>
 
@@ -1268,6 +1869,9 @@ export function App() {
                   )}
                 </>
               )}
+              <button type="button" className="app-update-button" onClick={openUpdateCheck}>
+                Обновления
+              </button>
             </span>
           </footer>
         </main>
@@ -1286,18 +1890,23 @@ export function App() {
         )}
       </div>
 
-      <QuickSwitcher
-        open={quickOpen}
-        files={files}
-        onClose={() => setQuickOpen(false)}
-        onOpen={(path) => {
-          setQuickOpen(false);
-          void openFile(path);
-        }}
+      <SearchWindow
+        open={searchOpen}
+        query={query}
+        onQueryChange={setQuery}
+        regex={regex}
+        onRegexChange={setRegex}
+        caseSensitive={caseSensitive}
+        onCaseChange={setCaseSensitive}
+        report={report}
+        searching={searching}
+        error={searchError}
+        onOpen={(path, line) => void openHit(path, line)}
         onCreate={(name) => {
-          setQuickOpen(false);
+          setSearchOpen(false);
           void newNote(name);
         }}
+        onClose={() => setSearchOpen(false)}
       />
 
       <CommandPalette
@@ -1306,12 +1915,52 @@ export function App() {
         onClose={() => setPaletteOpen(false)}
       />
 
+      <UpdateDialog
+        open={updateOpen}
+        status={updateStatus}
+        checkOnOpen={updateCheckOnOpen}
+        onStatus={setUpdateStatus}
+        onApply={applyUpdate}
+        onClose={() => setUpdateOpen(false)}
+      />
+
       {mcpOpen && (
         <McpPanel
           status={mcpStatus}
           pending={mcpWrites}
           onResolve={(id, allow) => void resolveWrite(id, allow)}
           onClose={() => setMcpOpen(false)}
+        />
+      )}
+
+      {paneMenu && (
+        <Menu
+          className="is-context"
+          style={{ left: paneMenu.x, top: paneMenu.y }}
+          label="Меню панели"
+          items={[
+            {
+              id: "close-pane",
+              title: "Закрыть панель",
+              run: () => closePaneById(paneMenu.paneId),
+            },
+            {
+              id: "close-other-panes",
+              title: "Закрыть все панели",
+              run: () => keepOnlyPaneById(paneMenu.paneId),
+            },
+          ]}
+          onClose={() => setPaneMenu(null)}
+        />
+      )}
+
+      {sidebarMenu && (
+        <Menu
+          className="is-context"
+          style={{ left: sidebarMenu.x, top: sidebarMenu.y }}
+          label="Меню левой панели"
+          items={sidebarItems}
+          onClose={() => setSidebarMenu(null)}
         />
       )}
     </div>

@@ -4,10 +4,12 @@
  * The menu closes on Escape, on a click outside of it and after every action,
  * so the shell never keeps two menus open at once. The caller places it: the
  * button and the menu stand in an anchor with the class `app-menu-anchor`, the
- * menu itself takes no position of its own.
+ * menu itself takes no position of its own. A menu that opens where the user
+ * clicked passes the class `is-context` and the place as a style.
  */
 
 import { useEffect, useRef } from "react";
+import type { CSSProperties } from "react";
 
 import { Icon } from "./Icon.tsx";
 
@@ -16,6 +18,8 @@ export interface MenuItem {
   id: string;
   /** What the user reads. */
   title: string;
+  /** The name of the icon that stands before the title. */
+  icon?: string;
   /** Whether the item is the one in effect. */
   checked?: boolean;
   /** The action itself. */
@@ -31,10 +35,14 @@ export interface MenuProps {
   items: MenuItem[];
   /** The user wants the menu closed. */
   onClose: () => void;
+  /** An additional class of the menu. */
+  className?: string;
+  /** The place of a menu that does not open under a button. */
+  style?: CSSProperties;
 }
 
 /** A list of actions that opens under a button. */
-export function Menu({ label, caption, items, onClose }: MenuProps) {
+export function Menu({ label, caption, items, onClose, className, style }: MenuProps) {
   const root = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -58,7 +66,13 @@ export function Menu({ label, caption, items, onClose }: MenuProps) {
   }, [onClose]);
 
   return (
-    <div className="app-menu" role="menu" aria-label={label} ref={root}>
+    <div
+      className={className ? `app-menu ${className}` : "app-menu"}
+      role="menu"
+      aria-label={label}
+      ref={root}
+      style={style}
+    >
       {caption && <div className="app-menu-caption">{caption}</div>}
       {items.map((item) => (
         <button
@@ -75,6 +89,7 @@ export function Menu({ label, caption, items, onClose }: MenuProps) {
           {item.checked !== undefined && (
             <span className="app-menu-mark">{item.checked ? <Icon name="check" /> : null}</span>
           )}
+          {item.icon && <Icon name={item.icon} />}
           <span className="app-menu-title">{item.title}</span>
         </button>
       ))}

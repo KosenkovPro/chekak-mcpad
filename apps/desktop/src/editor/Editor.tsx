@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
+import type { Extension } from "@codemirror/state";
 import {
   EditorView,
   drawSelection,
@@ -101,6 +102,13 @@ export interface EditorProps {
   zoom?: number;
   /** The user changed the size of the letters. */
   onZoomChange?: (zoom: number) => void;
+  /** Whether the lines of the document are numbered. */
+  lineNumbers?: boolean;
+}
+
+/** The gutter of the numbers of the lines; an empty list hides the numbers. */
+function gutterExtensions(on: boolean): Extension[] {
+  return on ? [lineNumbers(), highlightActiveLineGutter()] : [];
 }
 
 /**
@@ -141,6 +149,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     onRequestGotoLine,
     zoom = 1,
     onZoomChange,
+    lineNumbers = true,
   },
   ref,
 ) {
@@ -149,6 +158,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const readOnlyCompartment = useRef(new Compartment()).current;
   const previewCompartment = useRef(new Compartment()).current;
   const zoomCompartment = useRef(new Compartment()).current;
+  const gutterCompartment = useRef(new Compartment()).current;
   /** The block above the text: the name of the note and its properties. */
   const header = useRef(createNoteHeader(iconMarkup)).current;
   const modeApplied = useRef(false);
@@ -165,6 +175,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const zoomRef = useRef(zoom);
   const onZoomChangeRef = useRef(onZoomChange);
   const titleRef = useRef(title);
+  const lineNumbersRef = useRef(lineNumbers);
   onChangeRef.current = onChange;
   onCursorRef.current = onCursor;
   onModeChangeRef.current = onModeChange;
@@ -173,6 +184,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   zoomRef.current = zoom;
   onZoomChangeRef.current = onZoomChange;
   titleRef.current = title;
+  lineNumbersRef.current = lineNumbers;
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [pattern, setPattern] = useState("");
@@ -360,8 +372,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         doc: text,
         selection: { anchor },
         extensions: [
-          lineNumbers(),
-          highlightActiveLineGutter(),
+          gutterCompartment.of(gutterExtensions(lineNumbersRef.current)),
           highlightSpecialChars(),
           history(),
           foldGutter(),
@@ -420,7 +431,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         ],
       });
     },
-    [header, previewCompartment, readOnlyCompartment, reportCursor, zoomCompartment],
+    [gutterCompartment, header, previewCompartment, readOnlyCompartment, reportCursor, zoomCompartment],
   );
 
   useImperativeHandle(
@@ -517,6 +528,13 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
       effects: readOnlyCompartment.reconfigure(EditorState.readOnly.of(readOnly)),
     });
   }, [readOnly, readOnlyCompartment]);
+
+  // The numbers of the lines follow the choice of the application.
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: gutterCompartment.reconfigure(gutterExtensions(lineNumbers)),
+    });
+  }, [gutterCompartment, lineNumbers]);
 
   // The mode changes the layer of the editor, not the editor itself: the
   // document, the caret, the selection and the history stay where they are.

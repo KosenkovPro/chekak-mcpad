@@ -59,27 +59,6 @@
   color: var(--mcpad-fg-muted);
 }
 
-.app-sidebar-search {
-  display: flex;
-  align-items: center;
-  gap: var(--mcpad-spacing-sm);
-  margin: 0;
-  padding: var(--mcpad-spacing-sm);
-  border: 1px solid var(--mcpad-border);
-  border-radius: var(--mcpad-radius-sm);
-  background: var(--mcpad-bg-sunken);
-}
-
-.app-sidebar-search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--mcpad-fg);
-  font: inherit;
-  outline: none;
-}
-
 /* The tree of the vault */
 
 .app-tree button.app-tree-dir,
@@ -108,6 +87,29 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * The field that takes a new name stands in the place of the row: its text
+ * starts where the name of the row started, and it is as high as the row.
+ */
+.app-tree-rename {
+  padding-right: var(--mcpad-spacing-md);
+}
+
+.app-tree-rename input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 var(--mcpad-spacing-sm);
+  border: 1px solid var(--mcpad-accent);
+  border-radius: var(--mcpad-radius-row);
+  background: var(--mcpad-bg-sunken);
+  color: var(--mcpad-fg);
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-xs);
+  outline: none;
 }
 
 /*
@@ -237,10 +239,14 @@
 
 /* The tree of panes */
 
+/*
+ * A split takes an equal share of the room of the split it stands in. It never
+ * gets smaller than the panes it holds: the area of the panes scrolls when
+ * there is no room left, a pane is never squeezed out of reach.
+ */
 .app-split {
   display: flex;
-  height: 100%;
-  min-height: 0;
+  flex: 1 1 0;
 }
 
 .app-split-columns {
@@ -475,4 +481,105 @@
   height: 65px;
   color: var(--mcpad-fg-secondary);
   font-size: var(--mcpad-typography-font-size-prompt-result);
+}
+
+/*
+ * The window of the search.
+ *
+ * The field carries two flags: a regular expression and the letter case. The
+ * answer stands under it: the names of the files first, the lines that hold the
+ * query after them.
+ */
+.app-search-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-muted);
+  font: inherit;
+  font-size: var(--mcpad-typography-font-size-xs);
+  cursor: pointer;
+}
+
+.app-search-flag:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-search-flag.is-active {
+  border-color: var(--mcpad-accent);
+  background: var(--mcpad-color-semantic-accent-subtle);
+  color: var(--mcpad-fg);
+}
+
+.app-search-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+.app-search-note {
+  padding: var(--mcpad-spacing-md) var(--mcpad-spacing-lg);
+  color: var(--mcpad-fg-secondary);
+  font-size: var(--mcpad-typography-font-size-prompt-result);
+}
+
+.app-search-note.is-error {
+  color: var(--mcpad-color-semantic-status-danger);
+}
+
+.app-search-caption {
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-lg) 2px;
+  color: var(--mcpad-fg-muted);
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+/* The name of the file the lines under it belong to. */
+.app-search-file {
+  display: flex;
+  align-items: center;
+  gap: var(--mcpad-spacing-sm);
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-lg) 2px;
+  color: var(--mcpad-fg-secondary);
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+.app-search-row .app-icon,
+.app-search-file .app-icon {
+  --mcpad-icon-size: 16px;
+}
+
+.app-search-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A line of a file: its number and its text. */
+.app-search-line {
+  flex: 0 0 auto;
+  min-width: 34px;
+  color: var(--mcpad-fg-muted);
+  font-size: var(--mcpad-typography-font-size-xs);
+  text-align: right;
+}
+
+.app-search-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-search-mark {
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-color-semantic-accent-subtle);
+  color: var(--mcpad-fg);
 }

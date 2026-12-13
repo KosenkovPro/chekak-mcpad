@@ -8,8 +8,8 @@
 import { Icon } from "./Icon.tsx";
 
 export interface RibbonProps {
-  /** The user wants to jump to a note. */
-  onQuickOpen: () => void;
+  /** The user wants to search the notes and the files. */
+  onSearch: () => void;
   /** The user wants to see the graph of the vault. */
   onGraph: () => void;
   /** The user wants to see the MCP server. */
@@ -22,7 +22,7 @@ export interface RibbonProps {
 
 /** The ribbon of icons. */
 export function Ribbon({
-  onQuickOpen,
+  onSearch,
   onGraph,
   onMcp,
   onSplitColumns,
@@ -30,7 +30,7 @@ export function Ribbon({
 }: RibbonProps) {
   return (
     <nav className="app-ribbon" aria-label="Лента">
-      <button type="button" onClick={onQuickOpen} title="Быстрый переход (Ctrl+O)">
+      <button type="button" onClick={onSearch} title="Поиск по заметкам и файлам (Ctrl+O)">
         <Icon name="search" />
       </button>
       <button type="button" onClick={onGraph} title="Граф связей (Ctrl+Shift+G)">

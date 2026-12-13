@@ -9,22 +9,79 @@
 
 import type { PaneNode, SplitDirection } from "./types.ts";
 
-let counter = 0;
+/** The number a name of the given kind ends with, 0 when it ends with none. */
+function numberOf(id: string, prefix: string): number {
+  const head = `${prefix}-`;
+  if (!id.startsWith(head)) return 0;
+  const tail = id.slice(head.length);
+  return /^\d+$/.test(tail) ? Number.parseInt(tail, 10) : 0;
+}
 
-/** A name that no other pane carries. */
-export function nextPaneId(prefix = "pane"): string {
-  counter += 1;
-  return `${prefix}-${counter}`;
+/** The kind of a name: everything in front of its last dash. */
+function prefixOf(id: string): string {
+  const dash = id.lastIndexOf("-");
+  return dash > 0 ? id.slice(0, dash) : id;
+}
+
+/** The largest number the names of the given kind end with, 0 when there is none. */
+function highestNumber(node: PaneNode, prefix: string): number {
+  const own = numberOf(node.id, prefix);
+  if (node.kind === "leaf") return own;
+  return Math.max(
+    own,
+    highestNumber(node.children[0], prefix),
+    highestNumber(node.children[1], prefix),
+  );
+}
+
+/**
+ * A name that no node of the tree carries.
+ *
+ * The name comes from the tree and not from a counter: a layout that comes
+ * back from a previous run keeps the names it was saved with, and a counter
+ * that starts over would hand a new pane a name another pane already holds.
+ * Two panes under one name make the shell close, fill or focus the wrong one.
+ */
+export function nextPaneId(tree: PaneNode | null, prefix = "pane"): string {
+  return `${prefix}-${tree ? highestNumber(tree, prefix) + 1 : 1}`;
 }
 
 /** A pane that shows one document, or nothing at all. */
-export function createLeaf(tabId: string | null = null): PaneNode {
-  return { kind: "leaf", id: nextPaneId(), tabId };
+function createLeaf(tree: PaneNode | null, tabId: string | null = null): PaneNode {
+  return { kind: "leaf", id: nextPaneId(tree, "pane"), tabId };
 }
 
 /** A tree of one pane. */
 export function createWorkspace(tabId: string | null = null): PaneNode {
-  return createLeaf(tabId);
+  return createLeaf(null, tabId);
+}
+
+/**
+ * Gives every node of a tree a name of its own.
+ *
+ * A layout saved by an older version can hold the same name twice. The first
+ * node keeps its name, every later one gets a new one, so the shell can tell
+ * the panes apart again.
+ */
+export function uniqueNames(node: PaneNode): PaneNode {
+  const used = new Set<string>();
+
+  const walk = (current: PaneNode): PaneNode => {
+    let id = current.id;
+
+    if (used.has(id)) {
+      const prefix = prefixOf(id);
+      let number = highestNumber(node, prefix) + 1;
+      while (used.has(`${prefix}-${number}`)) number += 1;
+      id = `${prefix}-${number}`;
+    }
+
+    used.add(id);
+    if (current.kind === "leaf") return { ...current, id };
+    return { ...current, id, children: [walk(current.children[0]), walk(current.children[1])] };
+  };
+
+  return walk(node);
 }
 
 /** The pane with the given name, if the tree holds it. */
@@ -85,14 +142,14 @@ export function splitPane(
   tabId: string | null = null,
 ): { tree: PaneNode; paneId: string } {
   const leaf = findPane(node, id);
-  const fresh = createLeaf(tabId);
+  const fresh = createLeaf(node, tabId);
   if (!leaf || leaf.kind !== "leaf") {
     return { tree: node, paneId: fresh.id };
   }
 
   const split: PaneNode = {
     kind: "split",
-    id: nextPaneId("split"),
+    id: nextPaneId(node, "split"),
     direction,
     children: [leaf, fresh],
   };
@@ -105,11 +162,55 @@ export function closePane(node: PaneNode, id: string): PaneNode | null {
   return replacePane(node, id, null);
 }
 
+/**
+ * Removes every pane but the one with the given name.
+ *
+ * The pane that stays keeps its document and becomes the whole working space,
+ * the way it is after every other pane was closed one by one.
+ */
+export function keepOnlyPane(node: PaneNode, id: string): PaneNode | null {
+  const kept = findPane(node, id);
+  if (!kept) return null;
+  return kept.kind === "leaf" ? kept : firstLeaf(kept);
+}
+
+/**
+ * The pane the user works in after a pane is closed.
+ *
+ * The pane that follows the closed one takes its place, the last pane closes
+ * onto the one before it. A pane that was not the working one leaves the
+ * working pane alone, and the last pane of the working space stays.
+ */
+export function paneAfterClose(node: PaneNode, closedId: string, activeId: string): string {
+  const next = closePane(node, closedId);
+  if (!next || closedId !== activeId) return activeId;
+
+  const index = leaves(node).findIndex((leaf) => leaf.id === closedId);
+  const left = leaves(next);
+  return left[Math.min(Math.max(index, 0), left.length - 1)].id;
+}
+
 /** Shows another document in a pane. */
 export function setPaneTab(node: PaneNode, id: string, tabId: string | null): PaneNode {
   const leaf = findPane(node, id);
   if (!leaf || leaf.kind !== "leaf") return node;
   return replacePane(node, id, { ...leaf, tabId }) ?? node;
+}
+
+/**
+ * Applies a change to the document every pane shows.
+ *
+ * A rename reaches the layout through this function: a pane shows a tab by
+ * its path, and the path of a renamed note is another one.
+ */
+export function mapTabs(node: PaneNode, change: (tabId: string) => string): PaneNode {
+  if (node.kind === "leaf") {
+    return node.tabId === null ? node : { ...node, tabId: change(node.tabId) };
+  }
+  return {
+    ...node,
+    children: [mapTabs(node.children[0], change), mapTabs(node.children[1], change)],
+  };
 }
 
 /** The tabs the panes show, without repetitions. */
@@ -133,10 +234,10 @@ export function visibleTabs(node: PaneNode): string[] {
  * The first tab fills the first pane, the others fill the panes of the splits.
  */
 export function treeFromTabs(tabs: string[]): PaneNode {
-  if (tabs.length === 0) return createLeaf();
-  if (tabs.length === 1) return createLeaf(tabs[0]);
+  if (tabs.length === 0) return createLeaf(null);
+  if (tabs.length === 1) return createLeaf(null, tabs[0]);
 
-  let tree = createLeaf(tabs[0]);
+  let tree = createLeaf(null, tabs[0]);
   for (const tab of tabs.slice(1)) {
     const panes = leaves(tree);
     const last = panes[panes.length - 1];
@@ -185,7 +286,8 @@ export function restoreTree(
   const usable =
     saved && (saved.kind === "leaf" || saved.kind === "split") ? saved : null;
 
-  let tree = usable && leaves(usable).length > 0 ? usable : treeFromTabs(wanted);
+  // A saved layout may hold a name twice; the shell has to tell the panes apart.
+  let tree = usable && leaves(usable).length > 0 ? uniqueNames(usable) : treeFromTabs(wanted);
 
   const activePath = wanted[0] ?? null;
   if (activePath && !paneOfTab(tree, activePath)) {

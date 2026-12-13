@@ -48,8 +48,13 @@ export type PaneNode =
       children: [PaneNode, PaneNode];
     };
 
-/** What the left sidebar shows. */
-export type LeftMode = "files" | "search" | "bookmarks" | "tags";
+/**
+ * What the left sidebar shows.
+ *
+ * The search has a window of its own: it answers with names and with lines,
+ * which a column of 300px cannot show.
+ */
+export type LeftMode = "files" | "bookmarks" | "tags";
 
 /** What the right sidebar shows. */
 export type RightMode = "outline" | "backlinks" | "outgoing";

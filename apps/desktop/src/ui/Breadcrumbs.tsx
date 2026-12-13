@@ -28,6 +28,10 @@ export interface BreadcrumbsProps {
   sourceMode: boolean;
   /** The user wants to switch the mode of the editor. */
   onToggleMode: () => void;
+  /** Whether the editor numbers its lines. */
+  lineNumbers: boolean;
+  /** The user wants to switch the numbers of the lines on or off. */
+  onToggleLineNumbers: () => void;
   /** The actions of the menu of the note. */
   menu: MenuItem[];
   /** The user wants to see every command. */
@@ -43,6 +47,8 @@ export function Breadcrumbs({
   onForward,
   sourceMode,
   onToggleMode,
+  lineNumbers,
+  onToggleLineNumbers,
   menu,
   onOpenPalette,
 }: BreadcrumbsProps) {
@@ -80,6 +86,16 @@ export function Breadcrumbs({
         title={sourceMode ? "Предпросмотр (Ctrl+E)" : "Исходный текст (Ctrl+E)"}
       >
         <Icon name={sourceMode ? "book" : "code-wide"} />
+      </button>
+      <button
+        type="button"
+        className="app-crumb-numbers"
+        onClick={onToggleLineNumbers}
+        aria-pressed={lineNumbers}
+        title={lineNumbers ? "Скрыть нумерацию строк" : "Показать нумерацию строк"}
+        aria-label="Нумерация строк"
+      >
+        <Icon name="line-numbers" />
       </button>
       <div className="app-menu-anchor">
         <button

@@ -46,4 +46,29 @@ describe("the tree of the vault", () => {
   it("lists no folder when the vault is flat", () => {
     assert.deepEqual(folderPaths(buildTree([file("readme.md")])), []);
   });
+
+  it("shows a folder that holds no file", () => {
+    const tree = buildTree([file("readme.md")], ["notes"]);
+
+    assert.equal(tree.length, 2);
+    assert.equal(tree[0].kind, "folder");
+    assert.equal(tree[0].name, "notes");
+    assert.equal(tree[0].children.length, 0);
+    assert.deepEqual(folderPaths(tree), ["notes"]);
+  });
+
+  it("shows an empty folder inside another folder", () => {
+    const tree = buildTree([file("notes/one.md")], ["notes/deep", "notes/deep/deeper"]);
+
+    assert.deepEqual(folderPaths(tree), ["notes", "notes/deep", "notes/deep/deeper"]);
+    assert.equal(tree[0].children.length, 2);
+    assert.equal(tree[0].children[1].name, "one.md");
+  });
+
+  it("never doubles a folder that holds a file", () => {
+    const tree = buildTree([file("notes/one.md")], ["notes", "notes/"]);
+
+    assert.deepEqual(folderPaths(tree), ["notes"]);
+    assert.equal(tree[0].children.length, 1);
+  });
 });

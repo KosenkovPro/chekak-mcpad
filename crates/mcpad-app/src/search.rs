@@ -54,16 +54,43 @@ pub struct SearchHit {
     pub text: String,
 }
 
-/// Searches the given files of a vault.
+/// The answer of a search over the names and the text of the files of a vault.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SearchReport {
+    /// The paths of the files whose path matches the query.
+    pub files: Vec<String>,
+    /// The lines that match the query.
+    pub hits: Vec<SearchHit>,
+}
+
+/// Searches the names and the text of the given files of a vault.
 ///
-/// The files are absolute, the hits carry a path relative to `root`.
-pub fn search_files(
+/// The files are absolute, the answer carries paths relative to `root`. The
+/// same matcher reads the path of a file and every line of its text, so one
+/// query finds the notes by their name and the lines that hold it. The search
+/// is line based, the way `grep` is: `^` and `$` stand at the ends of a line.
+pub fn search_vault(
     root: &Path,
     files: &[PathBuf],
     query: &str,
     options: &SearchOptions,
-) -> Result<Vec<SearchHit>> {
+) -> Result<SearchReport> {
     let matcher = Matcher::new(query, options)?;
+
+    let mut names = Vec::new();
+    for absolute in files {
+        if names.len() >= options.max_results {
+            break;
+        }
+        let relative = relative_of(root, absolute);
+        if !matches_prefix(&relative, options.prefix.as_deref()) {
+            continue;
+        }
+        if matcher.matches(&relative) {
+            names.push(relative);
+        }
+    }
+
     let mut hits = Vec::new();
 
     for absolute in files {
@@ -102,7 +129,19 @@ pub fn search_files(
         }
     }
 
-    Ok(hits)
+    Ok(SearchReport { files: names, hits })
+}
+
+/// Searches the text of the given files of a vault.
+///
+/// The files are absolute, the hits carry a path relative to `root`.
+pub fn search_files(
+    root: &Path,
+    files: &[PathBuf],
+    query: &str,
+    options: &SearchOptions,
+) -> Result<Vec<SearchHit>> {
+    Ok(search_vault(root, files, query, options)?.hits)
 }
 
 /// The compiled query.
@@ -248,6 +287,68 @@ mod tests {
 
         let error = search_files(dir.path(), &files, "([", &options).unwrap_err();
         assert!(matches!(error, Error::Config(_)));
+    }
+
+    #[test]
+    fn the_names_of_the_files_are_searched_as_well() {
+        let (dir, files) = vault_with_files();
+        let options = SearchOptions {
+            case_sensitive: true,
+            ..SearchOptions::default()
+        };
+
+        let report = search_vault(dir.path(), &files, "notes/a", &options).unwrap();
+        assert_eq!(report.files, ["notes/a.md"]);
+        assert!(report.hits.is_empty());
+    }
+
+    #[test]
+    fn the_names_ignore_the_letter_case_by_default() {
+        let (dir, files) = vault_with_files();
+        let report = search_vault(dir.path(), &files, "TOP.MD", &SearchOptions::default()).unwrap();
+
+        assert_eq!(report.files, ["top.md"]);
+        assert!(report.hits.is_empty());
+    }
+
+    #[test]
+    fn a_regular_expression_reads_the_names_and_the_lines() {
+        let (dir, files) = vault_with_files();
+        let options = SearchOptions {
+            regex: true,
+            case_sensitive: true,
+            ..SearchOptions::default()
+        };
+
+        let report = search_vault(dir.path(), &files, r"\.md$|^# [AB]$", &options).unwrap();
+        assert_eq!(report.files, ["notes/a.md", "notes/b.md", "top.md"]);
+        assert_eq!(report.hits.len(), 2);
+        assert_eq!(report.hits[0].path, "notes/a.md");
+        assert_eq!(report.hits[0].line, 1);
+    }
+
+    #[test]
+    fn the_names_follow_the_prefix_of_the_search() {
+        let (dir, files) = vault_with_files();
+        let options = SearchOptions {
+            prefix: Some("notes".to_string()),
+            ..SearchOptions::default()
+        };
+
+        let report = search_vault(dir.path(), &files, ".md", &options).unwrap();
+        assert_eq!(report.files, ["notes/a.md", "notes/b.md"]);
+    }
+
+    #[test]
+    fn the_number_of_names_is_limited() {
+        let (dir, files) = vault_with_files();
+        let options = SearchOptions {
+            max_results: 1,
+            ..SearchOptions::default()
+        };
+
+        let report = search_vault(dir.path(), &files, ".md", &options).unwrap();
+        assert_eq!(report.files.len(), 1);
     }
 
     #[test]

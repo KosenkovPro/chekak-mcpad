@@ -25,6 +25,8 @@ pub struct AppConfig {
     pub sync: SyncConfig,
     /// Theme selection.
     pub theme: ThemeConfig,
+    /// How the application keeps itself up to date.
+    pub update: UpdateConfig,
     /// Interface language, `ru` or `en`.
     pub locale: String,
     /// The vault that was open last, reopened on the next start.
@@ -38,6 +40,7 @@ impl Default for AppConfig {
             editor: EditorConfig::default(),
             sync: SyncConfig::default(),
             theme: ThemeConfig::default(),
+            update: UpdateConfig::default(),
             locale: "ru".to_string(),
             last_vault: None,
         }
@@ -151,6 +154,28 @@ impl Default for ThemeConfig {
     }
 }
 
+/// How the application keeps itself up to date.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateConfig {
+    /// Ask the repository for a newer release when the application starts.
+    pub check_on_start: bool,
+    /// When the repository was asked last, seconds since the Unix epoch.
+    ///
+    /// The application asks at most once a day on its own; the user can always
+    /// ask by hand.
+    pub last_check: Option<u64>,
+}
+
+impl Default for UpdateConfig {
+    fn default() -> Self {
+        Self {
+            check_on_start: true,
+            last_check: None,
+        }
+    }
+}
+
 impl AppConfig {
     /// Loads the configuration, falling back to defaults when the file is absent.
     pub fn load(path: &Path) -> Result<Self> {
@@ -179,6 +204,11 @@ mod tests {
         assert_eq!(cfg.sync.max_file_size_mb, 25);
         assert!(!cfg.sync.e2e_enabled);
         assert_eq!(cfg.locale, "ru");
+        assert!(
+            cfg.update.check_on_start,
+            "the update check is on by default"
+        );
+        assert_eq!(cfg.update.last_check, None);
     }
 
     #[test]
@@ -209,6 +239,21 @@ mod tests {
         assert_eq!(loaded.theme.mode, "light");
         assert_eq!(loaded.editor.tab_width, 4);
         assert!(loaded.last_vault.is_none());
+        assert!(loaded.update.check_on_start);
+    }
+
+    #[test]
+    fn the_update_settings_survive_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        let mut cfg = AppConfig::default();
+        cfg.update.check_on_start = false;
+        cfg.update.last_check = Some(1_700_000_000);
+        cfg.save(&path).unwrap();
+
+        let loaded = AppConfig::load(&path).unwrap();
+        assert!(!loaded.update.check_on_start);
+        assert_eq!(loaded.update.last_check, Some(1_700_000_000));
     }
 
     #[test]

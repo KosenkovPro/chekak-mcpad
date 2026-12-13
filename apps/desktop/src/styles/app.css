@@ -287,6 +287,43 @@ body {
 }
 
 /*
+ * The actions of the sidebar: the four ways to create an entry stand on the
+ * left, the two ways to fold the tree of the files stand on the right. The
+ * icons are 16px in cells of 28px.
+ */
+.app-sidebar-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 10px 0 12px;
+}
+
+.app-sidebar-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  --mcpad-icon-size: 16px;
+}
+
+.app-sidebar-actions button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-sidebar-fold {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+/*
  * The body of a sidebar scrolls between the header and the row of the vault.
  * The rows stand 12px from the left edge and 10px from the right one, the
  * first row starts 4px under the header.
@@ -470,6 +507,7 @@ body {
 
 .app-crumb-arrow:hover:not(:disabled),
 .app-crumb-mode:hover,
+.app-crumb-numbers:hover,
 .app-crumb-menu:hover {
   background: var(--mcpad-color-semantic-surface-hover);
 }
@@ -490,6 +528,16 @@ body {
 .app-crumb-mode {
   width: 16px;
   margin-right: 12px;
+}
+
+/* The numbers of the lines: the icon is coloured while the numbers are shown. */
+.app-crumb-numbers {
+  width: 16px;
+  margin-right: 12px;
+}
+
+.app-crumb-numbers[aria-pressed="true"] .app-icon {
+  color: var(--mcpad-accent);
 }
 
 .app-crumb-menu {
@@ -531,6 +579,14 @@ body {
   margin: 0 0 4px;
 }
 
+/* A menu that opens where the user clicked. */
+.app-menu.is-context {
+  position: fixed;
+  top: auto;
+  right: auto;
+  margin-top: 0;
+}
+
 .app-menu-caption {
   padding: 4px 10px 2px;
   color: var(--mcpad-fg-muted);
@@ -555,6 +611,11 @@ body {
 
 .app-menu button:hover {
   background: var(--mcpad-color-semantic-surface-hover);
+}
+
+/* The icon of an item stands before its title at the size of the check mark. */
+.app-menu button .app-icon {
+  --mcpad-icon-size: 16px;
 }
 
 .app-menu-mark {
@@ -772,10 +833,15 @@ body {
   min-height: 0;
 }
 
+/*
+ * A pane takes an equal share of the room and keeps a size the text can be
+ * read in: below 300px the gutter of the editor leaves no column for the text,
+ * and a pane shorter than 150px shows a couple of lines.
+ */
 .app-pane {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+  flex: 1 1 0;
+  min-width: 300px;
+  min-height: 150px;
   border-right: 1px solid var(--mcpad-border);
   display: flex;
   flex-direction: column;
@@ -785,17 +851,72 @@ body {
   border-right: none;
 }
 
+/* The title of a pane: the name of its document and the cross that closes it. */
 .app-pane-title {
-  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mcpad-spacing-sm);
+  min-width: 0;
+  /* The title of a pane never reaches into the pane next to it. */
+  overflow: hidden;
+  padding: var(--mcpad-spacing-sm) 0;
   font-size: var(--mcpad-typography-font-size-xs);
   color: var(--mcpad-fg-muted);
   border-bottom: 1px solid var(--mcpad-border);
 }
 
-.app-editor {
+.app-pane-name {
+  min-width: 0;
+  margin-left: var(--mcpad-spacing-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The cross of the pane: 8.5px of ink, a stroke of 1.5px, like the cross of a tab. */
+.app-pane-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--mcpad-spacing-sm);
+  padding: 0;
+  border: none;
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: var(--mcpad-fg-secondary);
+  cursor: pointer;
+  --mcpad-icon-size: 14px;
+  --mcpad-icon-stroke-width: 2.571;
+}
+
+.app-pane-close .app-icon {
+  color: inherit;
+}
+
+.app-pane-close:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+  color: var(--mcpad-fg);
+}
+
+/* A free pane takes the room that is left under the title; its text stays inside. */
+.app-pane > .app-empty {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+.app-editor {
+  flex: 1;
+  min-height: 0;
+  /*
+   * The panes keep a size of their own. An area that is too small for them
+   * scrolls, so that every pane stays wide enough to be read and written in.
+   */
+  overflow: auto;
   display: flex;
   flex-direction: column;
   /*
@@ -815,6 +936,12 @@ body {
 .editor-host {
   flex: 1;
   min-height: 0;
+  /*
+   * The text of a note is as long as the note is. Without this the editor
+   * would ask the pane to be as tall and as wide as the whole document, and
+   * the panes could never share the room of the working space.
+   */
+  contain: size;
 }
 
 .editor-host .cm-editor {
@@ -1149,6 +1276,159 @@ body {
 }
 
 .app-mcp-card-actions .app-mcp-allow {
+  border-color: transparent;
+  background: var(--mcpad-accent);
+  color: var(--mcpad-accent-fg);
+}
+
+/*
+ * The update of the application.
+ *
+ * The button of the pill opens the window of the update; the notice under the
+ * breadcrumbs tells that a newer release was found when the application
+ * started.
+ */
+
+.app-update-button {
+  height: 20px;
+  padding: 0 var(--mcpad-spacing-sm);
+  border: none;
+  border-radius: var(--mcpad-radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.app-update-button:hover {
+  background: var(--mcpad-color-semantic-surface-hover);
+}
+
+.app-update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mcpad-spacing-md);
+  flex: 0 0 auto;
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border-bottom: 1px solid var(--mcpad-border);
+  background: var(--mcpad-bg-raised);
+  font-size: var(--mcpad-typography-font-size-xs);
+}
+
+.app-update-notice-actions {
+  display: flex;
+  gap: var(--mcpad-spacing-sm);
+}
+
+.app-update-notice button {
+  padding: 2px var(--mcpad-spacing-md);
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.app-update {
+  width: min(520px, 90vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mcpad-spacing-md);
+  padding: var(--mcpad-spacing-lg);
+  overflow: auto;
+  background: var(--mcpad-color-component-modal-bg);
+  border: 1px solid var(--mcpad-color-component-modal-border);
+  border-radius: var(--mcpad-radius-prompt);
+  box-shadow: var(--mcpad-shadow-lg);
+}
+
+.app-update-title {
+  margin: 0;
+  font-size: var(--mcpad-typography-font-size-xl);
+  font-weight: var(--mcpad-typography-font-weight-semibold);
+}
+
+.app-update-text {
+  margin: 0;
+  color: var(--mcpad-fg-secondary);
+  line-height: var(--mcpad-typography-line-height-relaxed);
+}
+
+.app-update-error {
+  margin: 0;
+  color: var(--mcpad-color-semantic-status-danger);
+  line-height: var(--mcpad-typography-line-height-relaxed);
+  word-break: break-word;
+}
+
+.app-update-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--mcpad-spacing-xs) var(--mcpad-spacing-md);
+  margin: 0;
+}
+
+.app-update-rows dt {
+  color: var(--mcpad-fg-muted);
+}
+
+.app-update-rows dd {
+  margin: 0;
+  font-family: var(--mcpad-typography-font-family-mono);
+  font-size: var(--mcpad-typography-font-size-sm);
+  word-break: break-all;
+}
+
+.app-update-notes {
+  max-height: 160px;
+  margin: 0;
+  padding: var(--mcpad-spacing-sm);
+  overflow: auto;
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg-sunken);
+  font-family: var(--mcpad-typography-font-family-mono);
+  font-size: var(--mcpad-typography-font-size-xs);
+  white-space: pre-wrap;
+}
+
+.app-update-progress {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--mcpad-radius-full);
+  background: var(--mcpad-bg-sunken);
+}
+
+.app-update-progress-bar {
+  height: 100%;
+  background: var(--mcpad-accent);
+}
+
+.app-update-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mcpad-spacing-sm);
+}
+
+.app-update-actions button {
+  padding: var(--mcpad-spacing-sm) var(--mcpad-spacing-md);
+  border: 1px solid var(--mcpad-border);
+  border-radius: var(--mcpad-radius-sm);
+  background: var(--mcpad-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.app-update-actions button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.app-update-actions .app-update-primary {
   border-color: transparent;
   background: var(--mcpad-accent);
   color: var(--mcpad-accent-fg);

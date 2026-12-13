@@ -12,10 +12,14 @@ use mcpad_text::{Document, EncodingKind, LargeFile, LineEnding};
 use serde::Serialize;
 
 pub mod recent;
+pub mod rename;
 pub mod search;
+pub mod update;
 
 pub use recent::{last_vault, remember_vault};
-pub use search::{SearchHit, SearchOptions};
+pub use rename::{rewrite_links, LinkIndex, Rename, RenameReport};
+pub use search::{SearchHit, SearchOptions, SearchReport};
+pub use update::{Asset, Downloaded, Platform, Release, ReleaseSource, UpdateStatus, Version};
 
 /// Files above this size are opened lazily instead of being loaded completely.
 pub const LARGE_FILE_THRESHOLD: u64 = 8 * 1024 * 1024;
@@ -118,6 +122,157 @@ impl VaultService {
             });
         }
         Ok(files)
+    }
+
+    /// Lists the folders of the vault, empty ones included.
+    pub fn list_folders(&self) -> Result<Vec<String>> {
+        Ok(self
+            .vault
+            .folders()?
+            .iter()
+            .map(|path| relative_of(&self.root, path))
+            .collect())
+    }
+
+    /// Creates a folder of the vault.
+    ///
+    /// A folder that already exists is refused, so the caller knows that the
+    /// name it chose is taken instead of silently getting the old folder.
+    pub fn create_folder(&self, relative: &str) -> Result<()> {
+        let absolute = self.resolve(relative)?;
+        self.refuse_service_path(relative)?;
+
+        if absolute.exists() {
+            return Err(Error::Config(format!("`{relative}` already exists")));
+        }
+
+        std::fs::create_dir_all(&absolute).map_err(|e| Error::io(&absolute, e))
+    }
+
+    /// Renames a note or a folder of the vault.
+    ///
+    /// The entry stays in its folder: a rename changes the name, moving an
+    /// entry to another folder is a different operation. The new name has to
+    /// be free; a name that differs from the old one by the letter case alone
+    /// names the same entry and is allowed.
+    ///
+    /// When `update_links` is set, every note that points at the entry with a
+    /// `[[wiki link]]` or with a Markdown link gets its link rewritten. Only
+    /// notes are rewritten: a canvas or a database keeps its text. A note
+    /// whose links could not be written is named in [`RenameReport::failed`],
+    /// the rename itself stays.
+    pub fn rename_entry(&self, from: &str, to: &str, update_links: bool) -> Result<RenameReport> {
+        let from = from.trim().replace('\\', "/");
+        let to = to.trim().replace('\\', "/");
+
+        if from.is_empty() || to.is_empty() {
+            return Err(Error::Config("a rename needs a name".to_string()));
+        }
+        if from == to {
+            return Err(Error::Config(format!("`{from}` already has this name")));
+        }
+
+        let source = self.resolve(&from)?;
+        let target = self.resolve(&to)?;
+        self.refuse_service_path(&from)?;
+        self.refuse_service_path(&to)?;
+
+        if source == self.root {
+            return Err(Error::Config(
+                "the vault itself cannot be renamed".to_string(),
+            ));
+        }
+        if rename::parent_of(&from) != rename::parent_of(&to) || !has_name(&to) {
+            return Err(Error::Config(format!(
+                "`{to}` is not a new name of `{from}`: a rename keeps the folder of the entry"
+            )));
+        }
+
+        let metadata = std::fs::metadata(&source).map_err(|e| Error::io(&source, e))?;
+        let folder = metadata.is_dir();
+        if folder && target.starts_with(&source) {
+            return Err(Error::Config(format!(
+                "`{to}` lies inside `{from}` and cannot be its new name"
+            )));
+        }
+        if target.exists() && !same_file(&source, &target) {
+            return Err(Error::Config(format!("`{to}` already exists")));
+        }
+
+        // The links are resolved against the vault as it is before the rename.
+        let files = self.vault.syncable_files()?;
+        let index = LinkIndex::new(files.iter().map(|path| relative_of(&self.root, path)));
+        let rename = Rename {
+            from: &from,
+            to: &to,
+            folder,
+        };
+
+        std::fs::rename(&source, &target).map_err(|e| Error::io(&target, e))?;
+
+        let mut report = RenameReport {
+            path: to.clone(),
+            updated: Vec::new(),
+            links: 0,
+            failed: Vec::new(),
+        };
+        if !update_links {
+            return Ok(report);
+        }
+
+        for old in files.iter().map(|path| relative_of(&self.root, path)) {
+            if !is_note(&old) {
+                continue;
+            }
+            let new = rename::moved_path(&old, &from, &to);
+            let absolute = self.resolve(&new)?;
+            match self.rewrite_note(&absolute, &new, rename::parent_of(&old), &index, &rename) {
+                Ok(Some(links)) => {
+                    report.updated.push(new);
+                    report.links += links;
+                }
+                Ok(None) => {}
+                Err(_) => report.failed.push(new),
+            }
+        }
+
+        Ok(report)
+    }
+
+    /// Rewrites the links of one note; `None` means the note has none to rewrite.
+    ///
+    /// `dir` is the folder the note stood in before the rename, `relative` is
+    /// the path it has after it.
+    fn rewrite_note(
+        &self,
+        absolute: &Path,
+        relative: &str,
+        dir: &str,
+        index: &LinkIndex,
+        rename: &Rename<'_>,
+    ) -> Result<Option<usize>> {
+        let metadata = std::fs::metadata(absolute).map_err(|e| Error::io(absolute, e))?;
+        if metadata.len() > FULL_LOAD_LIMIT {
+            return Ok(None);
+        }
+
+        let bytes = std::fs::read(absolute).map_err(|e| Error::io(absolute, e))?;
+        let document = Document::from_bytes(&bytes);
+        let (text, links) = rewrite_links(&document.text(), dir, index, rename);
+        if links == 0 {
+            return Ok(None);
+        }
+
+        // The note keeps its encoding and is stored with LF, the way every
+        // note of the vault is stored.
+        self.write_file(
+            relative,
+            &text,
+            Some(document.encoding().label()),
+            None,
+            true,
+        )?;
+        Ok(Some(links))
     }
 
     /// Reads a file of the vault.
@@ -332,6 +487,12 @@ impl VaultService {
         search::search_files(&self.root, &files, query, options)
     }
 
+    /// Searches the names and the text of every file of the vault.
+    pub fn search_vault(&self, query: &str, options: &SearchOptions) -> Result<SearchReport> {
+        let files = self.vault.syncable_files()?;
+        search::search_vault(&self.root, &files, query, options)
+    }
+
     /// Removes a file of the vault.
     ///
     /// Only files are removed, never directories, and never the service
@@ -426,6 +587,22 @@ fn relative_of(root: &Path, path: &Path) -> String {
         .unwrap_or(path)
         .to_string_lossy()
         .replace('\\', "/")
+}
+
+/// Whether the last part of a path is a name of its own.
+fn has_name(path: &str) -> bool {
+    match path.rsplit('/').next() {
+        Some(name) => !name.is_empty() && name != "." && name != "..",
+        None => false,
+    }
+}
+
+/// Whether two paths lead to the same entry of the disk.
+fn same_file(first: &Path, second: &Path) -> bool {
+    match (std::fs::canonicalize(first), std::fs::canonicalize(second)) {
+        (Ok(first), Ok(second)) => first == second,
+        _ => false,
+    }
 }
 
 fn kind_of(path: &Path) -> &'static str {
@@ -763,5 +940,274 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].path, "notes/a.md");
         assert_eq!(hits[0].line, 3);
+    }
+
+    #[test]
+    fn one_search_finds_the_names_and_the_lines() {
+        let (_dir, service) = vault_with_notes();
+        let report = service
+            .search_vault("a.md", &SearchOptions::default())
+            .unwrap();
+
+        assert_eq!(report.files, ["notes/a.md"]);
+        assert!(report.hits.is_empty());
+
+        let report = service
+            .search_vault("первая", &SearchOptions::default())
+            .unwrap();
+        assert!(report.files.is_empty());
+        assert_eq!(report.hits.len(), 1);
+        assert_eq!(report.hits[0].path, "notes/a.md");
+    }
+
+    #[test]
+    fn creates_a_folder_and_lists_it_while_it_is_empty() {
+        let (dir, service) = vault_with_notes();
+        service.create_folder("notes/empty").unwrap();
+
+        assert!(dir.path().join("notes/empty").is_dir());
+        let folders = service.list_folders().unwrap();
+        assert_eq!(folders, ["notes", "notes/empty"]);
+    }
+
+    #[test]
+    fn a_folder_that_exists_is_refused() {
+        let (_dir, service) = vault_with_notes();
+        let error = service.create_folder("notes").unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+    }
+
+    #[test]
+    fn a_folder_outside_of_the_vault_is_refused() {
+        let (_dir, service) = vault_with_notes();
+        let error = service.create_folder("../outside").unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+
+        let error = service.create_folder(".mcpad/drafts").unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+    }
+
+    #[test]
+    fn renames_a_note_and_rewrites_the_links_that_point_at_it() {
+        let (dir, service) = vault_with_notes();
+        std::fs::write(dir.path().join("notes/b.md"), "Смотри [[a]] и [x](a.md).\n").unwrap();
+        std::fs::write(dir.path().join("top.md"), "[[notes/a]]\n").unwrap();
+
+        let report = service
+            .rename_entry("notes/a.md", "notes/c.md", true)
+            .unwrap();
+
+        assert_eq!(report.path, "notes/c.md");
+        assert_eq!(report.updated, ["notes/b.md", "top.md"]);
+        assert_eq!(report.links, 3);
+        assert!(report.failed.is_empty());
+
+        assert!(!dir.path().join("notes/a.md").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/c.md")).unwrap(),
+            "# A\n\nпервая\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/b.md")).unwrap(),
+            "Смотри [[c]] и [x](c.md).\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("top.md")).unwrap(),
+            "[[notes/c]]\n"
+        );
+    }
+
+    #[test]
+    fn the_note_that_is_renamed_is_rewritten_as_well() {
+        let (dir, service) = vault_with_notes();
+        std::fs::write(dir.path().join("notes/a.md"), "Сам на себя: [[a]]\n").unwrap();
+
+        let report = service
+            .rename_entry("notes/a.md", "notes/c.md", true)
+            .unwrap();
+
+        assert_eq!(report.updated, ["notes/c.md"]);
+        assert_eq!(report.links, 1);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/c.md")).unwrap(),
+            "Сам на себя: [[c]]\n"
+        );
+    }
+
+    #[test]
+    fn renames_a_folder_and_moves_the_links_with_a_path() {
+        let (dir, service) = vault_with_notes();
+        std::fs::write(dir.path().join("top.md"), "[[notes/a]] и [[b]]\n").unwrap();
+
+        let report = service.rename_entry("notes", "journal", true).unwrap();
+
+        assert_eq!(report.path, "journal");
+        assert_eq!(report.updated, ["top.md"]);
+        assert_eq!(report.links, 1);
+        assert!(dir.path().join("journal/a.md").is_file());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("top.md")).unwrap(),
+            "[[journal/a]] и [[b]]\n"
+        );
+    }
+
+    #[test]
+    fn the_links_stay_when_the_caller_asks_for_it() {
+        let (dir, service) = vault_with_notes();
+        std::fs::write(dir.path().join("notes/b.md"), "[[a]]\n").unwrap();
+
+        let report = service
+            .rename_entry("notes/a.md", "notes/c.md", false)
+            .unwrap();
+
+        assert_eq!(report.path, "notes/c.md");
+        assert!(report.updated.is_empty());
+        assert_eq!(report.links, 0);
+        assert!(dir.path().join("notes/c.md").is_file());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/b.md")).unwrap(),
+            "[[a]]\n"
+        );
+    }
+
+    #[test]
+    fn a_rewritten_note_keeps_its_encoding() {
+        let (_dir, service) = vault_with_notes();
+        service
+            .write_file(
+                "notes/b.md",
+                "Смотри [[a]]\n",
+                Some("Windows-1251"),
+                Some("LF"),
+                true,
+            )
+            .unwrap();
+
+        service
+            .rename_entry("notes/a.md", "notes/c.md", true)
+            .unwrap();
+
+        let document = service.read_file("notes/b.md").unwrap();
+        assert_eq!(document.encoding, "Windows-1251");
+        assert_eq!(document.line_ending, "LF");
+        assert_eq!(document.text, "Смотри [[c]]\n");
+    }
+
+    #[test]
+    fn a_file_that_is_no_note_is_never_rewritten() {
+        let (dir, service) = vault_with_notes();
+        std::fs::write(dir.path().join("notes/list.txt"), "[[a]]\n").unwrap();
+
+        let report = service
+            .rename_entry("notes/a.md", "notes/c.md", true)
+            .unwrap();
+
+        assert!(report.updated.is_empty());
+        assert_eq!(report.links, 0);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/list.txt")).unwrap(),
+            "[[a]]\n"
+        );
+    }
+
+    #[test]
+    fn a_rename_accepts_backslashes() {
+        let (_dir, service) = vault_with_notes();
+        let report = service
+            .rename_entry("notes\\a.md", "notes\\c.md", true)
+            .unwrap();
+        assert_eq!(report.path, "notes/c.md");
+    }
+
+    #[test]
+    fn a_rename_of_the_letter_case_alone_is_allowed() {
+        let (_dir, service) = vault_with_notes();
+        service
+            .rename_entry("notes/a.md", "notes/A.md", true)
+            .unwrap();
+
+        let files = service.list_files().unwrap();
+        let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
+        assert_eq!(paths, ["notes/A.md", "notes/b.md"]);
+    }
+
+    #[test]
+    fn a_rename_keeps_the_folder_of_the_entry() {
+        let (_dir, service) = vault_with_notes();
+        let error = service
+            .rename_entry("notes/a.md", "b.md", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+
+        let error = service
+            .rename_entry("notes/a.md", "notes/deep/a.md", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+
+        let error = service
+            .rename_entry("notes", "notes/journal", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+    }
+
+    #[test]
+    fn a_name_that_is_taken_is_refused() {
+        let (dir, service) = vault_with_notes();
+        let error = service
+            .rename_entry("notes/a.md", "notes/b.md", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+
+        // Nothing was touched.
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/a.md")).unwrap(),
+            "# A\n\nпервая\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes/b.md")).unwrap(),
+            "# B\n"
+        );
+    }
+
+    #[test]
+    fn a_rename_without_a_new_name_is_refused() {
+        let (_dir, service) = vault_with_notes();
+        let error = service
+            .rename_entry("notes/a.md", "notes/a.md", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+
+        let error = service
+            .rename_entry("notes/a.md", "notes/", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+
+        let error = service.rename_entry("notes/a.md", "", true).unwrap_err();
+        assert!(matches!(error, Error::Config(_)));
+    }
+
+    #[test]
+    fn an_entry_that_does_not_exist_is_refused() {
+        let (_dir, service) = vault_with_notes();
+        let error = service
+            .rename_entry("notes/ghost.md", "notes/c.md", true)
+            .unwrap_err();
+        assert!(matches!(error, Error::Io { .. }));
+    }
+
+    #[test]
+    fn the_service_directory_and_the_vault_are_never_renamed() {
+        let (dir, service) = vault_with_notes();
+        assert!(service.rename_entry(".mcpad", "notes", true).is_err());
+        assert!(service
+            .rename_entry(".mcpad/drafts", "notes/drafts", true)
+            .is_err());
+        assert!(service.rename_entry("notes", ".mcpad/notes", true).is_err());
+        assert!(service.rename_entry(".", "vault", true).is_err());
+        assert!(service.rename_entry("", "vault", true).is_err());
+        assert!(service.rename_entry("../outside", "x", true).is_err());
+
+        assert!(dir.path().join(".mcpad").is_dir());
+        assert!(dir.path().join("notes/a.md").is_file());
     }
 }

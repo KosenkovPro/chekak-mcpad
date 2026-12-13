@@ -23,9 +23,9 @@ export interface TitleBarProps {
   vaultEditing: boolean;
   /** The user wants to edit the path of the vault or to stop. */
   onToggleVault: () => void;
-  /** Whether the left sidebar shows the search. */
+  /** Whether the window of the search is open. */
   searchActive: boolean;
-  /** The user wants to search the notes. */
+  /** The user wants to search the notes and the files. */
   onSearch: () => void;
   /** Whether the left sidebar shows the bookmarks. */
   bookmarksActive: boolean;
@@ -154,7 +154,7 @@ export function TitleBar({
             className={`app-titlebar-button${searchActive ? " is-active" : ""}`}
             onClick={onSearch}
             aria-pressed={searchActive}
-            title="Поиск по заметкам"
+            title="Поиск по заметкам и файлам (Ctrl+O)"
           >
             <Icon name="search" />
           </button>

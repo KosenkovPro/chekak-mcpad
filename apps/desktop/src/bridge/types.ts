@@ -70,6 +70,26 @@ export interface SearchHit {
   text: string;
 }
 
+/** The answer of a search over the names and the text of the files. */
+export interface SearchReport {
+  /** The paths of the files whose path matches the query. */
+  files: string[];
+  /** The lines that match the query. */
+  hits: SearchHit[];
+}
+
+/** The answer of a rename. */
+export interface RenameReport {
+  /** The path of the entry after the rename. */
+  path: string;
+  /** The notes whose links were rewritten, with the paths they have after the rename. */
+  updated: string[];
+  /** How many links were rewritten. */
+  links: number;
+  /** The notes whose links could not be rewritten. */
+  failed: string[];
+}
+
 /** The persisted editor session. */
 export interface SessionState {
   /** Open tabs, in the order they were opened. */
@@ -108,6 +128,62 @@ export interface PendingWrite {
   preview: string | null;
 }
 
+/** The answer of a check for a newer release of the application. */
+export type UpdateStatus =
+  | {
+      state: "upToDate";
+      /** The version that runs. */
+      current: string;
+      /** The version of the latest release. */
+      latest: string;
+    }
+  | {
+      state: "available";
+      /** The version that runs. */
+      current: string;
+      /** The version of the release. */
+      version: string;
+      /** The name of the file to download. */
+      asset: string;
+      /** The size of the file in bytes. */
+      size: number;
+      /** The address of the file. */
+      url: string;
+      /** The checksum the downloaded bytes have to match. */
+      digest: string;
+      /** The page of the release. */
+      page: string;
+      /** The notes of the release, in Markdown. */
+      notes: string;
+    }
+  | {
+      state: "unsupported";
+      /** The version that runs. */
+      current: string;
+      /** The version of the latest release. */
+      latest: string;
+      /** The page of the release, for a download by hand. */
+      page: string;
+    };
+
+/** How far a download of an update is. */
+export interface UpdateProgress {
+  /** The bytes written so far. */
+  received: number;
+  /** The size of the whole file, when the server names it. */
+  total: number | null;
+}
+
+/** A file of a release that was downloaded and passed its checksum. */
+export interface DownloadedFile {
+  /** Where the file lies. */
+  path: string;
+  /** How many bytes it holds. */
+  size: number;
+  /** The checksum of the release it was verified against. */
+  digest: string;
+}
+
 export interface Bridge {
   /** Which implementation is active. */
   readonly kind: "tauri" | "browser";
@@ -119,6 +195,17 @@ export interface Bridge {
   openVault(root: string): Promise<void>;
   /** Lists the files of the open vault. */
   listFiles(): Promise<VaultFile[]>;
+  /** Lists the folders of the open vault, empty ones included. */
+  listFolders(): Promise<string[]>;
+  /** Creates a folder of the open vault. */
+  createFolder(path: string): Promise<void>;
+  /**
+   * Renames a note or a folder of the open vault.
+   *
+   * The entry stays in its folder. Unless `updateLinks` is turned off, every
+   * note that points at the entry gets its links rewritten.
+   */
+  rename(from: string, to: string, updateLinks?: boolean): Promise<RenameReport>;
   /** Reads a file of the open vault. */
   readFile(path: string): Promise<OpenDocument>;
   /** Reads a file of the open vault completely, no matter how big it is. */
@@ -138,8 +225,8 @@ export interface Bridge {
   ): Promise<string>;
   /** Converts a file to another encoding or line ending, in place. */
   convertFile(path: string, encoding?: string, lineEnding?: string): Promise<void>;
-  /** Searches the text of every file of the open vault. */
-  search(query: string, options?: SearchOptions): Promise<SearchHit[]>;
+  /** Searches the names and the text of every file of the open vault. */
+  search(query: string, options?: SearchOptions): Promise<SearchReport>;
   /** Reads the persisted session. */
   loadSession(): Promise<SessionState>;
   /** Writes the persisted session. */
@@ -164,6 +251,25 @@ export interface Bridge {
   onMcpPending(handler: (request: PendingWrite) => void): () => void;
   /** Watches for the changes that were answered. */
   onMcpSettled(handler: (id: string) => void): () => void;
+  /** Asks the repository whether a newer release exists. */
+  updateCheck(): Promise<UpdateStatus>;
+  /**
+   * The check the application makes on its own when it starts.
+   *
+   * The answer is `null` when the check is turned off or when the repository
+   * was asked less than a day ago.
+   */
+  updateStartupCheck(): Promise<UpdateStatus | null>;
+  /** Downloads the file of the newer release and verifies its checksum. */
+  updateDownload(): Promise<DownloadedFile>;
+  /** Asks a download that is running to stop. */
+  updateCancelDownload(): Promise<void>;
+  /** Replaces the application with the downloaded file and restarts it. */
+  updateApply(): Promise<void>;
+  /** Opens the page of a release in the browser of the system. */
+  updateOpenPage(url: string): Promise<void>;
+  /** Watches how far a download is. */
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void;
   /** Starts dragging the window by the empty part of its title bar. */
   windowStartDragging(): Promise<void>;
   /** Minimizes the window. */

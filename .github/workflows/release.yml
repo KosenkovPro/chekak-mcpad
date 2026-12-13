@@ -73,9 +73,14 @@ jobs:
 
             **The builds**
 
-            * Windows: the installer `.msi` and the portable `.exe`
+            * Windows: the installer `.msi`, the setup `.exe` and the portable
+              `MCPad_<version>_x64_portable.exe`
             * Ubuntu: the package `.deb` and the `AppImage`
             * macOS: the disk image `.dmg` for Apple Silicon
+
+            The portable executable is the file MCPad replaces when it updates
+            itself: the next release is downloaded and applied only when the
+            SHA-256 of the file matches the checksum of the release.
 
             The MCP server for the clients that start it themselves is attached as
             `mcpad-mcp-<target>.tar.gz`.
@@ -132,7 +137,8 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          # libssl-dev builds the TLS of the system that the update uses.
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libssl-dev patchelf
 
       - name: Install the dependencies
         run: npm ci
@@ -147,6 +153,27 @@ jobs:
           releaseId: ${{ needs.release.outputs.release_id }}
           releaseName: MCPad ${{ env.RELEASE_TAG }}
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      # The application replaces its own file when it updates itself, and on
+      # Windows that file is the portable executable. The updater looks it up
+      # by the name it is given here.
+      - name: Put the portable executable into the release
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          # The desktop shell is a workspace of its own, so its file is built
+          # next to its manifest and not in the target folder of the root.
+          portable="apps/desktop/src-tauri/target/${{ matrix.target }}/release/mcpad-desktop.exe"
+          if [ ! -f "$portable" ]; then
+            echo "the portable executable was not built at $portable" >&2
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" \
+            "$portable#MCPad_${version}_x64_portable.exe" \
+            --clobber
 
   mcp:
     name: MCP server ${{ matrix.platform }}

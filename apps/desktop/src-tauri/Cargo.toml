@@ -1,7 +1,7 @@
 [package]
 name = "mcpad-desktop"
 description = "MCPad desktop shell"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.77"
 license = "Apache-2.0"
@@ -23,6 +23,22 @@ mcpad-core = { path = "../../../crates/mcpad-core" }
 mcpad-text = { path = "../../../crates/mcpad-text" }
 mcpad-app = { path = "../../../crates/mcpad-app" }
 mcpad-mcp = { path = "../../../crates/mcpad-mcp" }
+
+# The update of the application reads the releases of GitHub over the TLS of
+# the system: schannel on Windows, Security.framework on macOS, OpenSSL on
+# Linux. On Windows the proxy of the system is honoured as well.
+[target.'cfg(windows)'.dependencies]
+ureq = { version = "3.6", default-features = false, features = ["native-tls", "win-system-proxy"] }
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
 
 [features]
 # Enabled by `tauri build --features custom-protocol`.

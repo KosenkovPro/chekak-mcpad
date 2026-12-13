@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
-use crate::fs::walk_files;
+use crate::fs::{walk_dirs, walk_files};
 use crate::ignore::IgnoreRules;
 use crate::paths::{VaultLayout, SERVICE_DIR_NAME};
 
@@ -81,6 +81,27 @@ impl Vault {
             .collect())
     }
 
+    /// Every folder of the vault, empty ones included.
+    ///
+    /// A folder that holds no file is still a part of the vault, so the tree of
+    /// the interface shows it the moment it is created.
+    pub fn folders(&self) -> Result<Vec<PathBuf>> {
+        let service = std::ffi::OsStr::new(SERVICE_DIR_NAME);
+        let dirs = walk_dirs(self.root(), |path| {
+            path.file_name()
+                .map(|name| name == service)
+                .unwrap_or(false)
+        })?;
+
+        Ok(dirs
+            .into_iter()
+            .filter(|path| match self.layout.relative(path) {
+                Some(relative) => !self.ignore.is_ignored(&relative),
+                None => true,
+            })
+            .collect())
+    }
+
     /// Converts an absolute path into a vault relative path.
     pub fn relative(&self, path: &Path) -> Option<PathBuf> {
         self.layout.relative(path)
@@ -136,6 +157,25 @@ mod tests {
         assert!(files.iter().any(|path| path.ends_with("a.md")));
         assert!(files.iter().any(|path| path.ends_with(".mcpadignore")));
         assert_eq!(files.len(), 2);
+    }
+
+    #[test]
+    fn folders_hold_the_empty_ones_and_skip_the_service_directory() {
+        let (dir, vault) = vault_with_files();
+        std::fs::create_dir_all(dir.path().join("empty")).unwrap();
+
+        let folders = vault.folders().unwrap();
+        let names: Vec<_> = folders
+            .iter()
+            .map(|path| {
+                path.strip_prefix(dir.path())
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+
+        assert_eq!(names, ["empty", "notes"]);
     }
 
     #[test]

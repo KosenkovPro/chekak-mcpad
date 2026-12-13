@@ -50,6 +50,20 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
     set: "mcpad",
     markup: '<path d="M0.75 4.5h6.75l2.25 2.25h13.5v15H0.75z"/>',
   },
+  "folder-plus": {
+    set: "mcpad",
+    markup: '<path d="M3 6h6l2 2h10v11H3z"/><path d="M12 11v5M9.5 13.5h5"/>',
+  },
+  database: {
+    set: "mcpad",
+    markup:
+      '<path d="M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3v12c0 1.7-3.1 3-7 3s-7-1.3-7-3z"/><path d="M5 6c0 1.7 3.1 3 7 3s7-1.3 7-3"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  },
+  "line-numbers": {
+    set: "mcpad",
+    markup:
+      '<path d="M4 6h2M4 12h2M4 18h2"/><path d="M10 6h10M10 12h10M10 18h10"/>',
+  },
   search: {
     set: "mcpad",
     markup: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5"/>',
@@ -225,9 +239,13 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
     set: "mcpad",
     markup: '<rect x="1.5" y="1.5" width="21" height="21" rx="4"/><path d="M12 7.5v9M7.5 12h9"/>',
   },
+  "expand-all": {
+    set: "mcpad",
+    markup: '<path d="M6 13l6-6 6 6"/><path d="M6 19l6-6 6 6"/>',
+  },
   "collapse-all": {
     set: "mcpad",
-    markup: '<rect x="2.25" y="0.75" width="19.5" height="22.5" rx="3"/><path d="M2.25 6.75h19.5"/>',
+    markup: '<path d="M6 5l6 6 6-6"/><path d="M6 11l6 6 6-6"/>',
   },
   history: {
     set: "mcpad",

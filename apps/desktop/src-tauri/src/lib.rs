@@ -8,13 +8,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use mcpad_app::{last_vault, remember_vault};
-use mcpad_app::{OpenDocument, SearchHit, SearchOptions, VaultFile, VaultService};
+use mcpad_app::{OpenDocument, RenameReport, SearchOptions, SearchReport, VaultFile, VaultService};
 use mcpad_core::session::Session;
 use mcpad_core::theme::Theme;
 use mcpad_core::{Error, Result};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 mod mcp;
+mod update;
 
 use mcp::{McpState, McpStatus, PendingWrite, SETTLED_EVENT};
 
@@ -44,6 +45,35 @@ impl AppState {
 #[tauri::command]
 fn list_files(state: State<'_, AppState>) -> Result<Vec<VaultFile>> {
     state.service()?.list_files()
+}
+
+/// Lists the folders of the open vault, empty ones included.
+#[tauri::command]
+fn list_folders(state: State<'_, AppState>) -> Result<Vec<String>> {
+    state.service()?.list_folders()
+}
+
+/// Creates a folder of the open vault.
+#[tauri::command]
+fn create_folder(path: String, state: State<'_, AppState>) -> Result<()> {
+    state.service()?.create_folder(&path)
+}
+
+/// Renames a note or a folder of the open vault.
+///
+/// The entry stays in its folder. Unless `update_links` is turned off, every
+/// note that points at the entry gets its links rewritten, and the answer
+/// names the notes that were touched.
+#[tauri::command]
+fn rename_entry(
+    from: String,
+    to: String,
+    update_links: Option<bool>,
+    state: State<'_, AppState>,
+) -> Result<RenameReport> {
+    state
+        .service()?
+        .rename_entry(&from, &to, update_links.unwrap_or(true))
 }
 
 /// Reads a file of the open vault.
@@ -98,17 +128,18 @@ fn convert_file(
         .convert_file(&path, encoding.as_deref(), line_ending.as_deref())
 }
 
-/// Searches the text of every file of the open vault.
+/// Searches the names and the text of every file of the open vault.
 ///
-/// The search is the same one the MCP server offers, so the interface and an
-/// AI agent see the same matches.
+/// One query finds the notes by their name and the lines that hold it. The
+/// engine is the same one the MCP server offers, so the interface and an AI
+/// agent see the same matches.
 #[tauri::command]
-fn search_files(
+fn search_vault(
     query: String,
     options: SearchOptions,
     state: State<'_, AppState>,
-) -> Result<Vec<SearchHit>> {
-    state.service()?.search(&query, &options)
+) -> Result<SearchReport> {
+    state.service()?.search_vault(&query, &options)
 }
 
 /// Reads the persisted session of the vault.
@@ -351,7 +382,19 @@ fn absolute_path(path: &Path) -> PathBuf {
 /// command of the command line interface. A file opens its directory as the
 /// vault and the document itself in the first tab.
 pub fn run() {
-    let argument = std::env::args().nth(1).filter(|arg| !arg.starts_with('-'));
+    // The update works without a window, so the flags that ask for it are read
+    // before the shell is built.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(mode) = update::mode(&args) {
+        std::process::exit(update::run_mode(mode));
+    }
+    // What an earlier update left next to the application goes away at the
+    // next start.
+    if let Ok(target) = update::target() {
+        update::cleanup_later(target);
+    }
+
+    let argument = args.into_iter().next().filter(|arg| !arg.starts_with('-'));
     let (initial, file) = resolve_target(argument);
 
     tauri::Builder::default()
@@ -379,16 +422,20 @@ pub fn run() {
                 let _ = mcp.bind_vault(Path::new(root));
             }
             app.manage(mcp);
+            app.manage(update::Updates::new());
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             list_files,
+            list_folders,
+            create_folder,
+            rename_entry,
             read_file,
             read_file_full,
             write_file,
             convert_file,
-            search_files,
+            search_vault,
             load_session,
             save_session,
             save_draft,
@@ -402,6 +449,12 @@ pub fn run() {
             mcp_status,
             mcp_pending_writes,
             mcp_resolve_write,
+            update::update_check,
+            update::update_startup_check,
+            update::update_download,
+            update::update_cancel_download,
+            update::update_apply,
+            update::update_open_page,
             window_start_dragging,
             window_minimize,
             window_toggle_maximize,

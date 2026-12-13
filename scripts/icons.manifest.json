@@ -25,6 +25,11 @@
       "sha256": "acdf398775addb8104673e5a8ef29d01d40184c6a5b3c62a93f10309cf9ef253"
     },
     {
+      "name": "folder-plus",
+      "file": "folder-plus.svg",
+      "sha256": "29cca183967b0384a48ada6638c72bc0258086b76e3ae497f12d402b2c7b36d5"
+    },
+    {
       "name": "search",
       "file": "search.svg",
       "sha256": "3dd53b9606283dfa0adcb0b10a7d9a4432369d4bebcfacf67f80fbe358381c34"
@@ -45,6 +50,11 @@
       "sha256": "91f923bcca6e9201ccedd2a10bb5d5a7eb3dbb5fa5a26af394d362f35c935237"
     },
     {
+      "name": "database",
+      "file": "database.svg",
+      "sha256": "7cdcca11c1555d48e19c2fcd2fce4420cbec734f3fa3d28274f8167a796ee0d6"
+    },
+    {
       "name": "note",
       "file": "notes.svg",
       "sha256": "e49de017d8ac88c436227bdc514daf16ff34482543fbfeb777c25efc84c709af"
@@ -53,6 +63,16 @@
       "name": "chevron-right",
       "file": "chevron-right.svg",
       "sha256": "83733bb6e03e1d20fd2674d06a493642c8ea6eef76c44ebb2239b9ef17dedff7"
+    },
+    {
+      "name": "expand-all",
+      "file": "chevrons-up.svg",
+      "sha256": "d570fa420e6794bb13e448a4df5e6011a1c57c5efcd68ca82a3db0702148c78d"
+    },
+    {
+      "name": "collapse-all",
+      "file": "chevrons-down.svg",
+      "sha256": "5f411b94d8764c87b64eb50e7f3e18abfdc18b86bc2ac8d19831c74475b2e4c6"
     },
     {
       "name": "check",
@@ -148,6 +168,11 @@
       "name": "outline",
       "file": "list.svg",
       "sha256": "79565264d22054914ebbe856931325cb5118fabd6fc75409628d7f4bd2f623a0"
+    },
+    {
+      "name": "line-numbers",
+      "file": "list-numbers.svg",
+      "sha256": "b2df4869a796816473d285fb3f874971fa7d2b2a867c363c06b1bb50084c09e1"
     },
     {
       "name": "chevron-left",
