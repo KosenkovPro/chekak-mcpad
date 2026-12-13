@@ -1,5 +1,7 @@
+import { version } from "../../package.json";
 import type { ThemeDocument } from "../theme/types.ts";
 import type {
+  AppInfo,
   Bridge,
   DownloadedFile,
   McpStatus,
@@ -278,6 +280,13 @@ function rewriteLinks(
  */
 export const browserBridge: Bridge = {
   kind: "browser",
+
+  async appInfo(): Promise<AppInfo> {
+    // The stand follows `?locale=en`, so the section can be seen in the other
+    // language without a configuration file.
+    const locale = new URLSearchParams(window.location.search).get("locale") === "en" ? "en" : "ru";
+    return { version, locale };
+  },
 
   async initialVault(): Promise<string | null> {
     return null;
@@ -581,6 +590,10 @@ export const browserBridge: Bridge = {
   },
 
   async updateOpenPage(url: string): Promise<void> {
+    window.open(url, "_blank", "noopener");
+  },
+
+  async openLink(url: string): Promise<void> {
     window.open(url, "_blank", "noopener");
   },
 

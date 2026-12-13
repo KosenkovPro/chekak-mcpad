@@ -9,11 +9,15 @@ use std::sync::Mutex;
 
 use mcpad_app::{last_vault, remember_vault};
 use mcpad_app::{OpenDocument, RenameReport, SearchOptions, SearchReport, VaultFile, VaultService};
+use mcpad_core::config::AppConfig;
+use mcpad_core::paths::AppPaths;
 use mcpad_core::session::Session;
 use mcpad_core::theme::Theme;
 use mcpad_core::{Error, Result};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod links;
 mod mcp;
 mod update;
 
@@ -209,6 +213,50 @@ fn built_in_theme(name: &str) -> Result<Theme> {
         .map(|(_, source)| *source)
         .ok_or_else(|| Error::Config(format!("there is no built-in theme `{name}`")))?;
     Theme::from_json(source)
+}
+
+/// What the interface shows about the application itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppInfo {
+    /// The version of this build.
+    version: String,
+    /// The language of the interface, `ru` or `en`.
+    locale: String,
+}
+
+/// The version of the build and the language of the interface.
+#[tauri::command]
+fn app_info() -> AppInfo {
+    AppInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        locale: interface_locale(&load_config().locale).to_string(),
+    }
+}
+
+/// The language the interface is written in.
+///
+/// The configuration names it. English is the only other language the
+/// interface has words for, so everything else is shown in Russian.
+fn interface_locale(configured: &str) -> &'static str {
+    if configured.trim().to_ascii_lowercase().starts_with("en") {
+        "en"
+    } else {
+        "ru"
+    }
+}
+
+/// The configuration of the application, defaults when it cannot be read.
+fn load_config() -> AppConfig {
+    AppPaths::detect()
+        .map(|paths| AppConfig::load(&paths.config_file()).unwrap_or_default())
+        .unwrap_or_default()
+}
+
+/// Opens a link of the application in the browser of the system.
+#[tauri::command]
+fn open_link(url: String) -> Result<()> {
+    links::open(&url)
 }
 
 /// The vault the application was started with, if there is one.
@@ -443,6 +491,8 @@ pub fn run() {
             discard_draft,
             list_themes,
             load_theme,
+            app_info,
+            open_link,
             initial_vault,
             initial_file,
             open_vault,
@@ -529,5 +579,20 @@ mod tests {
     #[test]
     fn an_unknown_theme_is_reported() {
         assert!(built_in_theme("nope").is_err());
+    }
+
+    #[test]
+    fn the_language_of_the_interface_follows_the_configuration() {
+        assert_eq!(interface_locale("ru"), "ru");
+        assert_eq!(interface_locale("en"), "en");
+        assert_eq!(interface_locale("en-US"), "en");
+        assert_eq!(interface_locale(" EN "), "en");
+        assert_eq!(interface_locale("de"), "ru");
+        assert_eq!(interface_locale(""), "ru");
+    }
+
+    #[test]
+    fn the_shell_names_the_version_of_its_build() {
+        assert_eq!(app_info().version, env!("CARGO_PKG_VERSION"));
     }
 }

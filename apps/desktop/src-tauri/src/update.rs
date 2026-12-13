@@ -18,6 +18,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::links;
+#[cfg(windows)]
+use crate::links::wide;
 use mcpad_app::update::{
     self, ApplyRequest, Asset, Downloaded, Platform, ReleaseSource, UpdateStatus, Version,
 };
@@ -256,7 +259,7 @@ impl Updates {
     /// Nothing is asked when the check is turned off or when the repository was
     /// asked less than a day ago.
     pub fn startup_check(&self) -> Result<Option<UpdateStatus>> {
-        let config = load_config();
+        let config = crate::load_config();
         if !config.update.check_on_start
             || !update::is_check_due(config.update.last_check, unix_now())
         {
@@ -324,13 +327,6 @@ pub fn target() -> Result<PathBuf> {
 fn downloads_dir() -> Result<PathBuf> {
     let paths = AppPaths::detect()?;
     Ok(paths.data_dir.join("updates"))
-}
-
-/// The configuration of the application, defaults when it cannot be read.
-fn load_config() -> AppConfig {
-    AppPaths::detect()
-        .map(|paths| AppConfig::load(&paths.config_file()).unwrap_or_default())
-        .unwrap_or_default()
 }
 
 /// Stores the moment the repository was asked, so the next start stays quiet
@@ -464,12 +460,6 @@ fn run_elevated(_executable: &Path, _arguments: &[String]) -> Result<bool> {
     Err(Error::message(
         "the folder of the application is not writable, start MCPad with the rights of an administrator or move it to a folder you own",
     ))
-}
-
-/// A text as a wide string with the terminator Windows expects.
-#[cfg(windows)]
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// The arguments of the helper as one string, the way `ShellExecuteW` takes
@@ -673,52 +663,6 @@ fn report_failure(error: &Error) {
             );
         }
     }
-}
-
-/// Opens a page of the releases in the browser of the system.
-pub fn open_page(url: &str) -> Result<()> {
-    if !url.starts_with("https://github.com/") {
-        return Err(Error::message("only a page of GitHub can be opened"));
-    }
-    open_url(url)
-}
-
-#[cfg(windows)]
-fn open_url(url: &str) -> Result<()> {
-    use windows::core::PCWSTR;
-    use windows::Win32::UI::Shell::ShellExecuteW;
-    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-
-    let verb = wide("open");
-    let page = wide(url);
-    let result = unsafe {
-        ShellExecuteW(
-            None,
-            PCWSTR(verb.as_ptr()),
-            PCWSTR(page.as_ptr()),
-            PCWSTR::null(),
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-        )
-    };
-    if result.0 as usize <= 32 {
-        return Err(Error::message("the browser could not be opened"));
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn open_url(url: &str) -> Result<()> {
-    let opener = if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    std::process::Command::new(opener)
-        .arg(url)
-        .spawn()
-        .map_err(|error| Error::io(opener, error))?;
-    Ok(())
 }
 
 /// What the command line asks the update to do, when it asks anything.
@@ -966,7 +910,7 @@ pub async fn update_apply(app: AppHandle, updates: State<'_, Updates>) -> Result
 /// Opens the page of a release in the browser of the system.
 #[tauri::command]
 pub fn update_open_page(url: String) -> Result<()> {
-    open_page(&url)
+    links::open(&url)
 }
 
 #[cfg(test)]
@@ -1113,11 +1057,5 @@ mod tests {
         assert!(text.contains("can be updated to 0.3.0"), "{text}");
         assert!(text.contains("MCPad_0.3.0_x64_portable.exe"), "{text}");
         assert!(text.contains("sha256:ab"), "{text}");
-    }
-
-    #[test]
-    fn only_a_page_of_github_is_opened() {
-        assert!(open_page("https://example.invalid/").is_err());
-        assert!(open_page("file:///C:/Windows").is_err());
     }
 }

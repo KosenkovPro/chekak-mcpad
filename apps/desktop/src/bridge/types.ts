@@ -184,9 +184,19 @@ export interface DownloadedFile {
   digest: string;
 }
 
+/** What the shell says about the application itself. */
+export interface AppInfo {
+  /** The version of the build that runs. */
+  version: string;
+  /** The language of the interface, `ru` or `en`. */
+  locale: string;
+}
+
 export interface Bridge {
   /** Which implementation is active. */
   readonly kind: "tauri" | "browser";
+  /** The version of the build and the language of the interface. */
+  appInfo(): Promise<AppInfo>;
   /** The vault the application was started with, if there is one. */
   initialVault(): Promise<string | null>;
   /** The file the application was started with, relative to the vault. */
@@ -268,6 +278,8 @@ export interface Bridge {
   updateApply(): Promise<void>;
   /** Opens the page of a release in the browser of the system. */
   updateOpenPage(url: string): Promise<void>;
+  /** Opens a link of the application in the browser of the system. */
+  openLink(url: string): Promise<void>;
   /** Watches how far a download is. */
   onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void;
   /** Starts dragging the window by the empty part of its title bar. */

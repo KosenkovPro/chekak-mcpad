@@ -5,7 +5,8 @@
  * window: the empty parts of the bar move the window, a double click fills the
  * screen. The left part holds the buttons of the sidebars and of the vault,
  * the tabs of the editor stand in the middle, the buttons of the window stand
- * on the right.
+ * on the right. The name of the product follows the bookmarks and opens the
+ * site of the product.
  */
 
 import { useEffect, useState } from "react";
@@ -13,6 +14,7 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { bridge } from "../bridge/index.ts";
 import { Icon } from "./Icon.tsx";
+import { SITE_URL } from "./links.ts";
 
 export interface TitleBarProps {
   /** Whether the left sidebar is open. */
@@ -168,6 +170,14 @@ export function TitleBar({
             <Icon name="bookmark" />
           </button>
         </div>
+        <button
+          type="button"
+          className="app-titlebar-brand"
+          onClick={() => void bridge.openLink(SITE_URL)}
+          title="Открыть сайт CheKak"
+        >
+          CheKak: MCPad
+        </button>
       </div>
 
       <div className="app-titlebar-center">{children}</div>

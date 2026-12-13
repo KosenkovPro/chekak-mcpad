@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Icon } from "./Icon.tsx";
 
@@ -33,6 +33,8 @@ export interface MenuProps {
   caption?: string;
   /** The items, in the order they stand in. */
   items: MenuItem[];
+  /** A section that stands under the items, apart from them. */
+  footer?: ReactNode;
   /** The user wants the menu closed. */
   onClose: () => void;
   /** An additional class of the menu. */
@@ -42,7 +44,7 @@ export interface MenuProps {
 }
 
 /** A list of actions that opens under a button. */
-export function Menu({ label, caption, items, onClose, className, style }: MenuProps) {
+export function Menu({ label, caption, items, footer, onClose, className, style }: MenuProps) {
   const root = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -93,6 +95,7 @@ export function Menu({ label, caption, items, onClose, className, style }: MenuP
           <span className="app-menu-title">{item.title}</span>
         </button>
       ))}
+      {footer && <div className="app-menu-footer">{footer}</div>}
     </div>
   );
 }

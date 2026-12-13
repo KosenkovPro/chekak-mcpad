@@ -3,11 +3,13 @@
  *
  * The row names the open vault. Its name and its chevron open the path of the
  * vault for editing, so the vault can be changed without leaving the window.
- * On the right the row holds the state of the MCP server and the settings.
+ * On the right the row holds the state of the MCP server and the settings:
+ * the themes of the application and the section about the program.
  */
 
 import { useEffect, useRef, useState } from "react";
 
+import { About } from "./About.tsx";
 import { Icon } from "./Icon.tsx";
 import { Menu } from "./Menu.tsx";
 import type { MenuItem } from "./Menu.tsx";
@@ -140,6 +142,7 @@ export function VaultRow({
             label="Настройки"
             caption="Тема"
             items={items}
+            footer={<About onClose={() => setMenuOpen(false)} />}
             onClose={() => setMenuOpen(false)}
           />
         )}

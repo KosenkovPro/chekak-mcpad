@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import type { ThemeDocument } from "../theme/types.ts";
 import type {
+  AppInfo,
   Bridge,
   DownloadedFile,
   McpStatus,
@@ -20,6 +21,10 @@ import type {
 /** Bridge backed by the Rust core through Tauri commands. */
 export const tauriBridge: Bridge = {
   kind: "tauri",
+
+  async appInfo(): Promise<AppInfo> {
+    return invoke<AppInfo>("app_info");
+  },
 
   async initialVault(): Promise<string | null> {
     return invoke<string | null>("initial_vault");
@@ -156,6 +161,10 @@ export const tauriBridge: Bridge = {
 
   async updateOpenPage(url: string): Promise<void> {
     await invoke("update_open_page", { url });
+  },
+
+  async openLink(url: string): Promise<void> {
+    await invoke("open_link", { url });
   },
 
   onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void {

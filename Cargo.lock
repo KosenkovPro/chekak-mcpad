@@ -167,7 +167,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mcpad-app"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mcpad-core",
  "mcpad-text",
@@ -180,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "globset",
  "serde",
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-mcp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "mcpad-app",
  "mcpad-core",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "mcpad-text"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "encoding_rs",
  "mcpad-core",

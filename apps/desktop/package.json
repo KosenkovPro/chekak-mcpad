@@ -1,6 +1,6 @@
 {
   "name": "@mcpad/desktop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "MCPad desktop shell (Tauri v2 + CodeMirror 6 + React Flow)",
@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test src/bridge/errors.test.ts src/theme/engine.test.ts src/theme/icons.test.ts src/editor/search.test.ts src/editor/markdownRanges.test.ts src/editor/livePreview.test.ts src/editor/zoom.test.ts src/editor/lineNumbers.test.ts src/workspace/layout.test.ts src/workspace/markdown.test.ts src/workspace/fuzzy.test.ts src/workspace/query.test.ts src/workspace/names.test.ts src/workspace/rename.test.ts src/workspace/searchRows.test.ts src/workspace/fileTree.test.ts src/graph/query.test.ts src/graph/build.test.ts src/graph/forces.test.ts src/graph/local.test.ts src/graph/types.test.ts src/workspace/vaultFiles.test.ts src/workspace/update.test.ts",
+    "test": "node --test src/bridge/errors.test.ts src/theme/engine.test.ts src/theme/icons.test.ts src/editor/search.test.ts src/editor/markdownRanges.test.ts src/editor/livePreview.test.ts src/editor/zoom.test.ts src/editor/lineNumbers.test.ts src/workspace/layout.test.ts src/workspace/markdown.test.ts src/workspace/fuzzy.test.ts src/workspace/query.test.ts src/workspace/names.test.ts src/workspace/rename.test.ts src/workspace/searchRows.test.ts src/workspace/fileTree.test.ts src/graph/query.test.ts src/graph/build.test.ts src/graph/forces.test.ts src/graph/local.test.ts src/graph/types.test.ts src/workspace/vaultFiles.test.ts src/workspace/update.test.ts src/ui/about.test.ts",
     "tauri": "tauri",
     "icons:install": "node ../../scripts/install-icons.mjs",
     "icons:app": "tauri icon src-tauri/icons/source/app-icon.svg",
