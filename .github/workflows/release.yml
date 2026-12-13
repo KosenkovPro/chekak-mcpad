@@ -166,14 +166,16 @@ jobs:
           version="${RELEASE_TAG#v}"
           # The desktop shell is a workspace of its own, so its file is built
           # next to its manifest and not in the target folder of the root.
-          portable="apps/desktop/src-tauri/target/${{ matrix.target }}/release/mcpad-desktop.exe"
-          if [ ! -f "$portable" ]; then
-            echo "the portable executable was not built at $portable" >&2
+          built="apps/desktop/src-tauri/target/${{ matrix.target }}/release/mcpad-desktop.exe"
+          if [ ! -f "$built" ]; then
+            echo "the portable executable was not built at $built" >&2
             exit 1
           fi
-          gh release upload "$RELEASE_TAG" \
-            "$portable#MCPad_${version}_x64_portable.exe" \
-            --clobber
+          # The asset carries the name the updater looks it up by: gh keeps the
+          # name of the file and turns the part after # into a label only.
+          portable="MCPad_${version}_x64_portable.exe"
+          cp "$built" "$portable"
+          gh release upload "$RELEASE_TAG" "$portable" --clobber
 
   mcp:
     name: MCP server ${{ matrix.platform }}
